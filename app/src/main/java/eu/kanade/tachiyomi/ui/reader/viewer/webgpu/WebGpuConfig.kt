@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerConfig
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
+import eu.kanade.tachiyomi.ui.reader.viewer.navigation.BottomMenuNavigation
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.DisabledNavigation
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.EdgeNavigation
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.KindlishNavigation
@@ -72,6 +73,24 @@ class WebGpuConfig(
 
     var pageTurnSound = false
         private set
+
+    var bubbleZoom = true
+        private set
+
+    var bubbleZoomGesture = ReaderPreferences.BubbleZoomGesture.DOUBLE_TAP
+        private set
+
+    var panelZoom = false
+        private set
+
+    /** Any bubble zoom setting changed. */
+    var bubbleZoomChangedListener: (() -> Unit)? = null
+
+    var doubleTapZoom = true
+        private set
+
+    /** Double tap to zoom, and how fast it zooms - see [ViewerConfig.doubleTapAnimDuration]. */
+    var doubleTapChangedListener: (() -> Unit)? = null
 
     var pageTurnSoundChangedListener: (() -> Unit)? = null
 
@@ -173,6 +192,23 @@ class WebGpuConfig(
             { imagePropertyChangedListener?.invoke() },
         )
 
+        readerPreferences.bubbleZoom().register({ bubbleZoom = it }, { bubbleZoomChangedListener?.invoke() })
+        readerPreferences.bubbleZoomGesture().register(
+            { bubbleZoomGesture = it },
+            { bubbleZoomChangedListener?.invoke() },
+        )
+        readerPreferences.panelZoom().register({ panelZoom = it }, { bubbleZoomChangedListener?.invoke() })
+
+        val doubleTapZoomPref = if (continuous) {
+            readerPreferences.webtoonDoubleTapZoomEnabled()
+        } else {
+            readerPreferences.pagerDoubleTapZoomEnabled()
+        }
+        doubleTapZoomPref.register({ doubleTapZoom = it }, { doubleTapChangedListener?.invoke() })
+        readerPreferences.doubleTapAnimSpeed().changes().drop(1)
+            .onEach { doubleTapChangedListener?.invoke() }
+            .launchIn(scope)
+
         readerPreferences.pageTurnSound().register({ pageTurnSound = it }, { pageTurnSoundChangedListener?.invoke() })
 
         // "Animate page transitions" off turns every transition into a cut - see WebGpuViewer.
@@ -219,6 +255,7 @@ class WebGpuConfig(
             3 -> EdgeNavigation()
             4 -> RightAndLeftNavigation()
             5 -> DisabledNavigation()
+            6 -> BottomMenuNavigation()
             else -> defaultNavigation()
         }
         navigationModeChangedListener?.invoke()

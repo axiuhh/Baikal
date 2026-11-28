@@ -227,6 +227,7 @@ object SettingsReaderScreen : SearchableSettings {
         val rotateToFit by rotateToFitPref.collectAsState()
         // The high quality renderer can't split or rotate wide pages, and has scale types of its own.
         val webGpu by remember { Injekt.get<BasePreferences>() }.highQualityRenderer().collectAsState()
+        val bubbleZoom by readerPreferences.bubbleZoom().collectAsState()
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pager_viewer),
@@ -283,6 +284,28 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_navigate_pan),
                     enabled = navMode != 5,
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.pagerDoubleTapZoomEnabled(),
+                    title = stringResource(MR.strings.pref_double_tap_zoom),
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.bubbleZoom(),
+                    title = stringResource(AYMR.strings.pref_bubble_zoom),
+                    subtitle = stringResource(AYMR.strings.pref_bubble_zoom_summary),
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.bubbleZoomGesture(),
+                    entries = ReaderPreferences.BubbleZoomGesture.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_bubble_zoom_gesture),
+                    enabled = bubbleZoom,
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.panelZoom(),
+                    title = stringResource(AYMR.strings.pref_panel_zoom),
+                    subtitle = stringResource(AYMR.strings.pref_panel_zoom_summary),
+                ).takeIf { webGpu },
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.pageTurnSound(),
                     title = stringResource(AYMR.strings.pref_page_turn_sound),

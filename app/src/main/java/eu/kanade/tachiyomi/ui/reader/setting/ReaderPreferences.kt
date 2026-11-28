@@ -187,6 +187,22 @@ class ReaderPreferences(
     fun transitionAnimationDual() =
         preferenceStore.getEnum("webgpu_dual_transition_animation", TransitionAnimation.FLIP)
 
+    /** Double-tap a speech bubble to open it enlarged over the page. */
+    fun bubbleZoom() = preferenceStore.getBoolean("webgpu_bubble_zoom", true)
+
+    /** The bubble gesture on artwork zooms to the panel under it rather than in by a step. */
+    fun panelZoom() = preferenceStore.getBoolean("webgpu_panel_zoom", false)
+
+    /** Which gesture opens a bubble. */
+    fun bubbleZoomGesture() =
+        preferenceStore.getEnum("webgpu_bubble_zoom_gesture", BubbleZoomGesture.DOUBLE_TAP)
+
+    /**
+     * Double tap to zoom in the high quality renderer's paged modes; its continuous modes use
+     * [webtoonDoubleTapZoomEnabled]. Bubble zoom still opens bubbles with it off.
+     */
+    fun pagerDoubleTapZoomEnabled() = preferenceStore.getBoolean("pref_enable_double_tap_zoom_pager", true)
+
     /** A soft paper flip on every page turn. */
     fun pageTurnSound() = preferenceStore.getBoolean("webgpu_page_turn_sound", false)
 
@@ -245,6 +261,13 @@ class ReaderPreferences(
         NONE(AYMR.strings.transition_animation_none),
     }
 
+    enum class BubbleZoomGesture(val titleRes: StringResource) {
+        DOUBLE_TAP(AYMR.strings.bubble_zoom_gesture_double_tap),
+
+        /** A long press that finds no bubble opens the page's menu, as it always has. */
+        LONG_PRESS(AYMR.strings.bubble_zoom_gesture_long_press),
+    }
+
     enum class CutoutMode(val titleRes: StringResource) {
         IGNORE(AYMR.strings.cutout_mode_ignore),
         AVOID(AYMR.strings.cutout_mode_avoid),
@@ -273,6 +296,7 @@ class ReaderPreferences(
             MR.strings.edge_nav,
             MR.strings.right_and_left_nav,
             MR.strings.disabled_nav,
+            AYMR.strings.bottom_menu_nav,
         )
 
         val ImageScaleType = listOf(

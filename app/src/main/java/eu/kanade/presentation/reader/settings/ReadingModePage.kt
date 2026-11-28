@@ -291,6 +291,10 @@ private fun ColumnScope.WebGpuViewerSettings(screenModel: ReaderSettingsScreenMo
             pref = screenModel.preferences.cropBordersWebtoon(),
         )
         CheckboxItem(
+            label = stringResource(MR.strings.pref_double_tap_zoom),
+            pref = screenModel.preferences.webtoonDoubleTapZoomEnabled(),
+        )
+        CheckboxItem(
             label = stringResource(MR.strings.pref_webtoon_disable_zoom_out),
             pref = screenModel.preferences.webtoonDisableZoomOut(),
         )
@@ -350,6 +354,33 @@ private fun ColumnScope.WebGpuViewerSettings(screenModel: ReaderSettingsScreenMo
     CheckboxItem(
         label = stringResource(MR.strings.pref_navigate_pan),
         pref = screenModel.preferences.navigateToPan(),
+    )
+
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_double_tap_zoom),
+        pref = screenModel.preferences.pagerDoubleTapZoomEnabled(),
+    )
+
+    val bubbleZoom by screenModel.preferences.bubbleZoom().collectAsState()
+    CheckboxItem(
+        label = stringResource(AYMR.strings.pref_bubble_zoom),
+        pref = screenModel.preferences.bubbleZoom(),
+    )
+    if (bubbleZoom) {
+        val bubbleZoomGesture by screenModel.preferences.bubbleZoomGesture().collectAsState()
+        SettingsChipRow(AYMR.strings.pref_bubble_zoom_gesture) {
+            ReaderPreferences.BubbleZoomGesture.entries.forEach {
+                FilterChip(
+                    selected = it == bubbleZoomGesture,
+                    onClick = { screenModel.preferences.bubbleZoomGesture().set(it) },
+                    label = { Text(stringResource(it.titleRes)) },
+                )
+            }
+        }
+    }
+    CheckboxItem(
+        label = stringResource(AYMR.strings.pref_panel_zoom),
+        pref = screenModel.preferences.panelZoom(),
     )
 
     CheckboxItem(

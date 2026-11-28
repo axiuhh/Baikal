@@ -1023,15 +1023,43 @@ open class WebGpuViewer(
                     NavigationRegion.PREV -> if (isReversed) moveToNext() else moveToPrevious()
                     NavigationRegion.RIGHT -> moveRight()
                     NavigationRegion.LEFT -> moveLeft()
+                    NavigationRegion.NONE -> {}
                 }
             }
 
-            onLongTap = { _ ->
-                if (activity.viewModel.state.value.menuVisible || config.longTapEnabled) {
-                    (currentPage as? ViewerReaderPage)?.let { activity.onPageLongTap(it.page) }
+            onLongTap = { offset ->
+                fun pageMenu() {
+                    if (activity.viewModel.state.value.menuVisible || config.longTapEnabled) {
+                        (currentPage as? ViewerReaderPage)?.let { activity.onPageLongTap(it.page) }
+                    }
+                }
+                if (config.bubbleZoomGesture == ReaderPreferences.BubbleZoomGesture.LONG_PRESS) {
+                    // A bubble under the finger opens, a panel frames; anything else is the
+                    // menu as before.
+                    this@WebGpuViewer.scope.launch {
+                        if (!pager.state.showBubble(offset) && !pager.state.zoomToPanel(offset)) pageMenu()
+                    }
+                } else {
+                    pageMenu()
                 }
             }
         }
+
+        fun applyBubbleZoom() {
+            pager.state.bubbleZoomEnabled = config.bubbleZoom
+            pager.state.bubbleZoomOnDoubleTap =
+                config.bubbleZoomGesture == ReaderPreferences.BubbleZoomGesture.DOUBLE_TAP
+            pager.state.panelZoomEnabled = config.panelZoom
+        }
+        applyBubbleZoom()
+        config.bubbleZoomChangedListener = ::applyBubbleZoom
+
+        fun applyDoubleTap() {
+            pager.state.doubleTapZoomEnabled = config.doubleTapZoom
+            pager.state.doubleTapZoomMillis = config.doubleTapAnimDuration
+        }
+        applyDoubleTap()
+        config.doubleTapChangedListener = ::applyDoubleTap
 
         fun applyPageTurnSound() {
             if (config.pageTurnSound) {
@@ -1049,9 +1077,6 @@ open class WebGpuViewer(
         pager.state.onPageTurn = {
             if (!isContinuous && !activity.isScrollingThroughPages) pageTurnSound?.play()
         }
-
-        // Bubble zoom is on by default in :webgpuviewer; it gets its setting in Milestone 3.
-        pager.state.bubbleZoomEnabled = false
 
         config.imagePropertyChangedListener = {
             // A theme change comes through here.
