@@ -283,6 +283,11 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_navigate_pan),
                     enabled = navMode != 5,
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.pageTurnSound(),
+                    title = stringResource(AYMR.strings.pref_page_turn_sound),
+                    subtitle = stringResource(AYMR.strings.pref_page_turn_sound_summary),
+                ).takeIf { webGpu },
                 Preference.PreferenceItem.ListPreference(
                     preference = readerPreferences.dualPageView(),
                     entries = ReaderPreferences.DualPageView.entries

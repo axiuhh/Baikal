@@ -180,11 +180,15 @@ class ReaderPreferences(
 
     // region High quality renderer (WebGPU)
 
+    /** FLIP is the finger-tracked page curl. */
     fun transitionAnimation() =
-        preferenceStore.getEnum("webgpu_transition_animation", TransitionAnimation.BASIC)
+        preferenceStore.getEnum("webgpu_transition_animation", TransitionAnimation.FLIP)
 
     fun transitionAnimationDual() =
-        preferenceStore.getEnum("webgpu_dual_transition_animation", TransitionAnimation.BASIC)
+        preferenceStore.getEnum("webgpu_dual_transition_animation", TransitionAnimation.FLIP)
+
+    /** A soft paper flip on every page turn. */
+    fun pageTurnSound() = preferenceStore.getBoolean("webgpu_page_turn_sound", false)
 
     fun cutoutMode() = preferenceStore.getEnum("webgpu_cutout_mode", CutoutMode.AVOID)
 

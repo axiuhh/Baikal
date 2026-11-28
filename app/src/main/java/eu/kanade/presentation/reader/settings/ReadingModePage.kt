@@ -352,7 +352,28 @@ private fun ColumnScope.WebGpuViewerSettings(screenModel: ReaderSettingsScreenMo
         pref = screenModel.preferences.navigateToPan(),
     )
 
+    CheckboxItem(
+        label = stringResource(AYMR.strings.pref_page_turn_sound),
+        pref = screenModel.preferences.pageTurnSound(),
+    )
+
     if (isDual) {
+        // Flipping one page sideways makes no sense with two on screen.
+        val transitionAnimationDual by screenModel.preferences.transitionAnimationDual().collectAsState()
+        SettingsChipRow(AYMR.strings.pref_transition_animation_dual) {
+            (
+                ReaderPreferences.TransitionAnimation.entries -
+                    ReaderPreferences.TransitionAnimation.FLIP_LEFT -
+                    ReaderPreferences.TransitionAnimation.FLIP_RIGHT
+                ).forEach {
+                FilterChip(
+                    selected = it == transitionAnimationDual,
+                    onClick = { screenModel.preferences.transitionAnimationDual().set(it) },
+                    label = { Text(stringResource(it.titleRes)) },
+                )
+            }
+        }
+
         // A spread is never cropped or landscape-zoomed; it has its own cutout mode.
         val cutoutModeDual by screenModel.preferences.cutoutModeDual().collectAsState()
         SettingsChipRow(AYMR.strings.pref_cutout_mode_dual) {
@@ -376,6 +397,17 @@ private fun ColumnScope.WebGpuViewerSettings(screenModel: ReaderSettingsScreenMo
         label = stringResource(MR.strings.pref_landscape_zoom),
         pref = screenModel.preferences.landscapeZoom(),
     )
+
+    val transitionAnimation by screenModel.preferences.transitionAnimation().collectAsState()
+    SettingsChipRow(AYMR.strings.pref_transition_animation) {
+        ReaderPreferences.TransitionAnimation.entries.forEach {
+            FilterChip(
+                selected = it == transitionAnimation,
+                onClick = { screenModel.preferences.transitionAnimation().set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
+        }
+    }
 
     val cutoutMode by screenModel.preferences.cutoutMode().collectAsState()
     SettingsChipRow(AYMR.strings.pref_cutout_mode) {

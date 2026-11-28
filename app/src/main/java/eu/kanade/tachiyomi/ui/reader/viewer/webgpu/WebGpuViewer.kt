@@ -25,9 +25,9 @@ import ca.mpreg.webgpuviewer.transition.Transition
 import ca.mpreg.webgpuviewer.transition.TransitionBasic
 import ca.mpreg.webgpuviewer.transition.TransitionCube
 import ca.mpreg.webgpuviewer.transition.TransitionCubeOuter
+import ca.mpreg.webgpuviewer.transition.TransitionCurl
 import ca.mpreg.webgpuviewer.transition.TransitionFade
 import ca.mpreg.webgpuviewer.transition.TransitionFadeWhite
-import ca.mpreg.webgpuviewer.transition.TransitionFlip
 import ca.mpreg.webgpuviewer.transition.TransitionFlipLeft
 import ca.mpreg.webgpuviewer.transition.TransitionFlipRight
 import ca.mpreg.webgpuviewer.transition.TransitionNone
@@ -102,6 +102,9 @@ open class WebGpuViewer(
     /** Resolved once: render() asks per frame, and createReaderThemeContext builds a Resources. */
     @Volatile
     private var cachedBackgroundColor: Int? = null
+
+    /** Loaded only while the setting is on - see [PageTurnSound]. */
+    private var pageTurnSound: PageTurnSound? = null
 
     @Volatile
     private var cachedOnBackgroundColor: Int? = null
@@ -1030,6 +1033,23 @@ open class WebGpuViewer(
             }
         }
 
+        fun applyPageTurnSound() {
+            if (config.pageTurnSound) {
+                if (pageTurnSound == null) pageTurnSound = PageTurnSound(activity)
+            } else {
+                pageTurnSound?.release()
+                pageTurnSound = null
+            }
+        }
+        applyPageTurnSound()
+        config.pageTurnSoundChangedListener = ::applyPageTurnSound
+        // Paged only, and not while the slider scrubs through pages: that is one move, not a
+        // flip per step. isContinuous is read here, not above: a subclass's override isn't set
+        // yet while this init runs.
+        pager.state.onPageTurn = {
+            if (!isContinuous && !activity.isScrollingThroughPages) pageTurnSound?.play()
+        }
+
         // Bubble zoom is on by default in :webgpuviewer; it gets its setting in Milestone 3.
         pager.state.bubbleZoomEnabled = false
 
@@ -1040,9 +1060,12 @@ open class WebGpuViewer(
 
             val isDual = isDualPageMode()
             pager.state.apply {
-                transition = when (if (isDual) config.transitionAnimationDual else config.transitionAnimation) {
+                val animation = if (isDual) config.transitionAnimationDual else config.transitionAnimation
+                // "Animate page transitions" off turns every transition into a cut.
+                transition = when (if (config.usePageTransitions) animation else TransitionAnimation.NONE) {
                     TransitionAnimation.BASIC -> if (isVertical) TransitionBasic.Vertical else TransitionBasic
-                    TransitionAnimation.FLIP -> TransitionFlip
+                    // The finger-tracked page curl.
+                    TransitionAnimation.FLIP -> TransitionCurl
                     TransitionAnimation.FLIP_LEFT -> TransitionFlipLeft
                     TransitionAnimation.FLIP_RIGHT -> TransitionFlipRight
                     TransitionAnimation.STACK_LEFT -> TransitionStackLeft
@@ -1118,6 +1141,8 @@ open class WebGpuViewer(
         // Before the interrupt: taken mid-decode, only the flag stops the worker parking.
         destroyed = true
         scope.cancel()
+        pageTurnSound?.release()
+        pageTurnSound = null
 
         // shutdownNow interrupts the worker out of lock.wait().
         decodeExecutor.shutdownNow()

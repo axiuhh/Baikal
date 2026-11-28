@@ -70,6 +70,11 @@ class WebGpuConfig(
     var continuousGap = 10
         private set
 
+    var pageTurnSound = false
+        private set
+
+    var pageTurnSoundChangedListener: (() -> Unit)? = null
+
     /** The webtoon modes read the webtoon section's settings, the paged ones the paged section's. */
     private val continuous = viewer is WebGpuViewerContinuous
 
@@ -167,6 +172,13 @@ class WebGpuConfig(
             { continuousGap = it },
             { imagePropertyChangedListener?.invoke() },
         )
+
+        readerPreferences.pageTurnSound().register({ pageTurnSound = it }, { pageTurnSoundChangedListener?.invoke() })
+
+        // "Animate page transitions" off turns every transition into a cut - see WebGpuViewer.
+        readerPreferences.pageTransitions().changes().drop(1)
+            .onEach { imagePropertyChangedListener?.invoke() }
+            .launchIn(scope)
     }
 
     private fun zoomTypeFromPreference(value: Int) {

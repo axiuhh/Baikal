@@ -620,7 +620,7 @@
     <string name="pref_transition_animation">Transition animation</string>
     <string name="pref_transition_animation_dual">Transition animation (dual)</string>
     <string name="transition_animation_basic">Basic</string>
-    <string name="transition_animation_flip">Page flip</string>
+    <string name="transition_animation_flip">Interactive page curl</string>
     <string name="transition_animation_flip_left">Page flip (left)</string>
     <string name="transition_animation_flip_right">Page flip (right)</string>
     <string name="transition_animation_stack_left">Stack (left)</string>
@@ -648,4 +648,6 @@
     <string name="spread_unshifted">Spread pairing restored</string>
     <string name="pref_continuous_minwidth">Min width</string>
     <string name="pref_continuous_gap">Gap</string>
+    <string name="pref_page_turn_sound">Page turn sound</string>
+    <string name="pref_page_turn_sound_summary">A soft paper flip on every page turn. Follows the system sound volume, so silent mode mutes it</string>
 </resources>
