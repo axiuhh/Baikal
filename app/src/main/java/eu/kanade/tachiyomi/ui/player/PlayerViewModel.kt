@@ -32,6 +32,7 @@ import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.view.WindowInsetsCompat
@@ -79,6 +80,7 @@ import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.utils.AniSkipApi
+import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
 import eu.kanade.tachiyomi.ui.reader.SaveImageNotifier
@@ -140,6 +142,7 @@ import java.io.InputStream
 import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
 class PlayerViewModelProviderFactory(
@@ -482,11 +485,15 @@ class PlayerViewModel @JvmOverloads constructor(
         for (i in 0 until count) {
             val title = MPVLib.getPropertyString("chapter-list/$i/title")
             val time = MPVLib.getPropertyInt("chapter-list/$i/time")!!
+            // The file's own markers, typed by their titles, so an "Opening" gets a skip button.
+            val type = ChapterUtils.chapterTypeFromTitle(title)
             chapters.add(
                 IndexedSegment(
                     name = title,
                     start = time.toFloat(),
                     index = 0,
+                    chapterType = type,
+                    color = if (type == ChapterType.Other) Color.Unspecified else ChapterUtils.TYPED_CHAPTER_COLOR,
                 ),
             )
         }
@@ -495,6 +502,23 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun updateChapters(chapters: List<IndexedSegment>) {
         _chapters.update { _ -> chapters }
+        rememberIntroLength(chapters)
+    }
+
+    /**
+     * An episode whose opening is known - from the file's chapters or AniSkip - teaches the
+     * series its intro length, so the quick skip is right for episodes without either. Only
+     * where none is set: a length chosen by hand stands.
+     */
+    private fun rememberIntroLength(chapters: List<IndexedSegment>) {
+        val anime = currentAnime.value ?: return
+        if (anime.skipIntroDisable || anime.skipIntroLength > 0) return
+        val index = chapters.indexOfFirst { it.chapterType == ChapterType.Opening }
+        if (index == -1) return
+        val end = chapters.getOrNull(index + 1)?.start ?: return
+        val length = (end - chapters[index].start).roundToLong()
+        // An opening is a minute and a half, give or take; anything far off is a stray marker.
+        if (length in 30L..180L) setAnimeSkipIntroLength(length)
     }
 
     fun selectChapter(index: Int) {

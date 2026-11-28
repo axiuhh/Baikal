@@ -18,6 +18,33 @@ class ChapterUtils {
             ChapterType.Other -> null
         }
 
+        /**
+         * What a chapter in the video file itself is, going by its title: "Opening", "OP 2",
+         * "Intro", "Ending", "ED", "End Credits", "Recap" and the like, so files with chapter
+         * markers get the skip button too. Anything else is [ChapterType.Other].
+         */
+        fun chapterTypeFromTitle(title: String?): ChapterType {
+            val words = title.orEmpty().lowercase()
+                .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+                .split(' ')
+                .filter { it.isNotEmpty() }
+                // "OP2", "ED1": the number doesn't matter.
+                .map { it.replace(Regex("^(op|ed)\\d+$"), "$1") }
+            return when {
+                words.any { it in OPENING_WORDS } -> ChapterType.Opening
+                words.any { it in ENDING_WORDS } -> ChapterType.Ending
+                words.any { it in RECAP_WORDS } -> ChapterType.Recap
+                else -> ChapterType.Other
+            }
+        }
+
+        private val OPENING_WORDS = setOf("op", "opening", "intro")
+        private val ENDING_WORDS = setOf("ed", "ending", "outro", "credits")
+        private val RECAP_WORDS = setOf("recap", "previously")
+
+        /** The colour typed chapters are marked with on the seek bar. */
+        val TYPED_CHAPTER_COLOR = Color(0xFFD8BBDF)
+
         fun mergeChapters(
             currentChapters: List<IndexedSegment>,
             stamps: List<TimeStamp>,
@@ -34,7 +61,7 @@ class ChapterUtils {
                     index = -2, // Index -2 is used to indicate that this is an external chapter
                     name = it.name,
                     start = startTime.toFloat(),
-                    color = if (it.type == ChapterType.Other) Color.Unspecified else Color(0xFFD8BBDF),
+                    color = if (it.type == ChapterType.Other) Color.Unspecified else TYPED_CHAPTER_COLOR,
                     chapterType = it.type,
                 )
                 val nextStart = sortedStamps.getOrNull(i + 1)?.start
