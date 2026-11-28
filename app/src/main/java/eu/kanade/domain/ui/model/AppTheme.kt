@@ -5,6 +5,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
 enum class AppTheme(val titleRes: StringResource?) {
+    /** Baikal's own: the frozen lake. */
+    ICE(AYMR.strings.theme_ice),
     DEFAULT(MR.strings.label_default),
     MONET(MR.strings.theme_monet),
     CLOUDFLARE(AYMR.strings.theme_cloudflare),

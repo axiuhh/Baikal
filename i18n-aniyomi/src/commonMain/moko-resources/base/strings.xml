@@ -622,6 +622,16 @@
     <string name="extension_repos_imported">Added %1$d repos, %2$d were already added</string>
     <string name="extension_repos_import_failed">Couldn\'t add:\n%s</string>
     <string name="extension_repos_transfer_failed">Couldn\'t read or write the file: %s</string>
+    <string name="theme_ice">Ice</string>
+    <string name="pref_category_library_look">Library</string>
+    <string name="pref_cover_corners">Cover corners</string>
+    <string name="cover_corners_sharp">Sharp</string>
+    <string name="cover_corners_rounded">Rounded</string>
+    <string name="cover_corners_round">Round</string>
+    <string name="pref_grid_spacing">Space between covers</string>
+    <string name="grid_spacing_compact">Compact</string>
+    <string name="grid_spacing_normal">Normal</string>
+    <string name="grid_spacing_airy">Airy</string>
     <string name="category_reading_mode">Reading mode</string>
     <string name="category_reading_mode_title">Reading mode for %s</string>
     <string name="category_reading_mode_summary">Series in this category open in this mode, unless you picked one for the series itself. Ahead of the app\'s default, and of asking when a series is first opened.</string>

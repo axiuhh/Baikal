@@ -11,6 +11,8 @@ import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.CoverCorners
+import eu.kanade.domain.ui.model.GridSpacing
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
@@ -45,6 +47,31 @@ object SettingsAppearanceScreen : SearchableSettings {
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
+            getLibraryLookGroup(uiPreferences = uiPreferences),
+        )
+    }
+
+    /** How the library's covers look: their corners and the space between them. */
+    @Composable
+    private fun getLibraryLookGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(AYMR.strings.pref_category_library_look),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.libraryCoverCorners(),
+                    entries = CoverCorners.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_cover_corners),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.libraryGridSpacing(),
+                    entries = GridSpacing.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_grid_spacing),
+                ),
+            ),
         )
     }
 

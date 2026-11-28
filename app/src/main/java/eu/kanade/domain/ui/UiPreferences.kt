@@ -1,11 +1,12 @@
 package eu.kanade.domain.ui
 
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.domain.ui.model.CoverCorners
+import eu.kanade.domain.ui.model.GridSpacing
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
-import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -19,14 +20,14 @@ class UiPreferences(
 
     fun themeMode() = preferenceStore.getEnum("pref_theme_mode_key", ThemeMode.SYSTEM)
 
-    fun appTheme() = preferenceStore.getEnum(
-        "pref_app_theme",
-        if (DeviceUtil.isDynamicColorAvailable) {
-            AppTheme.MONET
-        } else {
-            AppTheme.DEFAULT
-        },
-    )
+    /** Baikal starts in its own Ice theme; the others, wallpaper colours included, are a tap away. */
+    fun appTheme() = preferenceStore.getEnum("pref_app_theme", AppTheme.ICE)
+
+    /** How round the corners of library covers are. */
+    fun libraryCoverCorners() = preferenceStore.getEnum("pref_library_cover_corners", CoverCorners.ROUNDED)
+
+    /** The space between library covers. */
+    fun libraryGridSpacing() = preferenceStore.getEnum("pref_library_grid_spacing", GridSpacing.NORMAL)
 
     fun themeDarkAmoled() = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 

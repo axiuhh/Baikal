@@ -25,6 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,6 +47,12 @@ import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
 import tachiyomi.domain.entries.EntryCover as EntryCoverModel
+
+/** Library cover corners and spacing, from Settings > Appearance - see [LazyLibraryGrid]. */
+@Immutable
+data class LibraryLook(val coverCorner: Dp = 4.dp, val gridSpacing: Dp = 4.dp)
+
+val LocalLibraryLook = staticCompositionLocalOf { LibraryLook() }
 
 object CommonEntryItemDefaults {
     val GridHorizontalSpacer = 4.dp
@@ -93,6 +101,7 @@ fun EntryCompactGridItem(
                         .fillMaxWidth()
                         .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                     data = coverData,
+                    shape = RoundedCornerShape(LocalLibraryLook.current.coverCorner),
                 )
             },
             badgesStart = coverBadgeStart,
@@ -128,7 +137,12 @@ private fun BoxScope.CoverTextOverlay(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+            .clip(
+                RoundedCornerShape(
+                    bottomStart = LocalLibraryLook.current.coverCorner,
+                    bottomEnd = LocalLibraryLook.current.coverCorner,
+                ),
+            )
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
@@ -200,6 +214,7 @@ fun EntryComfortableGridItem(
                             .fillMaxWidth()
                             .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                         data = coverData,
+                        shape = RoundedCornerShape(LocalLibraryLook.current.coverCorner),
                     )
                 },
                 badgesStart = coverBadgeStart,
@@ -299,7 +314,7 @@ private fun GridItemSelectable(
 ) {
     Box(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .clip(RoundedCornerShape(LocalLibraryLook.current.coverCorner + 4.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
