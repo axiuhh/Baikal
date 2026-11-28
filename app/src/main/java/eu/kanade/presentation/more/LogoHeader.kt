@@ -20,13 +20,14 @@ fun LogoHeader() {
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Baikal's seal, (•⩊•)っ)3 - drawn from glyph outlines, so it looks the same on every device.
         Icon(
-            painter = painterResource(R.drawable.ic_ani),
-            contentDescription = null,
+            painter = painterResource(R.drawable.ic_baikal_wordmark),
+            contentDescription = "(•⩊•)っ)3",
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
-                .padding(vertical = 56.dp)
-                .size(64.dp),
+                .padding(vertical = 48.dp)
+                .size(width = 176.dp, height = 42.dp),
         )
 
         HorizontalDivider()

@@ -17,11 +17,11 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        // Baikal: its own id, so it installs alongside Aniyomi.
+        // Baikal: its own id, so it installs alongside the app it was forked from.
         applicationId = "app.baikal"
 
-        versionCode = 132
-        versionName = "0.18.2.1"
+        versionCode = 133
+        versionName = "1.0.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")

@@ -40,13 +40,8 @@ class AppUpdateChecker {
     }
 }
 
-val GITHUB_REPO: String by lazy {
-    if (isPreviewBuildType) {
-        "aniyomiorg/aniyomi-preview"
-    } else {
-        "aniyomiorg/aniyomi"
-    }
-}
+/** Baikal's repository, for releases and "What's new". */
+const val GITHUB_REPO: String = "axiuhh/Baikal"
 
 val RELEASE_TAG: String by lazy {
     if (isPreviewBuildType) {

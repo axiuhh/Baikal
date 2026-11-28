@@ -53,7 +53,7 @@ plugins {
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
-rootProject.name = "Aniyomi"
+rootProject.name = "Baikal"
 include(":app")
 include(":core-metadata")
 include(":core:archive")

@@ -1,87 +1,71 @@
 <div align="center">
 
-<a href="https://aniyomi.org">
-    <img src="./.github/assets/logo.png" alt="Aniyomi logo" title="Aniyomi logo" width="80"/>
-</a>
+<pre>
+(•⩊•)っ)3
+</pre>
 
-# Aniyomi [App](#)
+# Baikal
 
-### Full-featured player and reader, based on ~~Tachiyomi~~ Mihon.
-Discover and watch anime, cartoons, series, and more – easier than ever on your Android device.
-
-[![Discord server](https://img.shields.io/discord/841701076242530374.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/F32UjdJZrR)
-[![GitHub downloads](https://img.shields.io/github/downloads/aniyomiorg/aniyomi/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/aniyomiorg/aniyomi/releases)
-
-[![CI](https://img.shields.io/github/actions/workflow/status/aniyomiorg/aniyomi/build_push.yml?labelColor=27303D)](https://github.com/aniyomiorg/aniyomi/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/aniyomiorg/aniyomi?labelColor=27303D&color=818cf8)](/LICENSE)
-[![Translation status](https://img.shields.io/weblate/progress/aniyomi?labelColor=27303D&color=946300)](https://hosted.weblate.org/engage/aniyomi/)
-
-## Download
-
-[![Aniyomi Stable](https://img.shields.io/github/release/aniyomiorg/aniyomi.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://github.com/aniyomiorg/aniyomi/releases)
-[![Aniyomi Preview](https://img.shields.io/github/v/release/aniyomiorg/aniyomi-preview.svg?maxAge=3600&label=Beta&labelColor=2c2c47&color=1c1c39)](https://github.com/aniyomiorg/aniyomi-preview/releases)
+### Anime and manga, together — with a reader made for foldables
 
 *Requires Android 8.0 or higher.*
 
+</div>
+
+Baikal is a free, open-source app for Android to watch anime and read manga, comics and webtoons from one library. It is named after the seal of Lake Baikal, whose likeness is above.
+
 ## Features
 
-<div align="left">
+### Watching
+- A full player built on mpv, with subtitles, audio tracks, custom buttons and picture-in-picture.
+- Episodes, seasons, downloads and progress kept with the rest of your library.
 
-* Local reading and watching of content.
-* A configurable reader with multiple viewers, reading directions and other settings.
-* A configurable player built on mpv-android with multiple options and settings.
-* Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Simkl](https://simkl.com/), and [Bangumi](https://bgm.tv/) support.
-* Categories to organize your library.
-* Light and dark themes.
-* Schedule updating your library for new chapters/episodes.
-* Create backups locally to read/watch offline or to your desired cloud service.
-* Plus much more...
+### Reading
+- **Two pages side by side on a foldable.** Unfold the phone and the reader shows a two-page spread; fold it and the cover screen goes back to one page — in place, without reloading. Pick *Always*, *When wide* or *Never* instead under **Dual page view**.
+- **A page curl that follows your finger.** Grab the edge or a corner and the page rolls over, showing the back of the sheet and casting shadows; spreads turn like a book. Other transitions, or none, are in the reader's settings, with an optional paper-flip sound.
+- **Bubble zoom.** Double-tap (or long-press) a speech bubble and it lifts off the page, enlarged and sharpened on the phone's GPU. Swipe for the next bubble in reading order; **Zoom to panel** frames the panel under your finger instead.
+- **Asks how a new series reads** — right to left, left to right, vertical or webtoon — and remembers it for that series.
+- All drawn on the GPU by the high quality renderer (**Settings → Reader**), with the classic reader a switch away.
 
-</div>
+### Your library
+- Extensions and extension repositories, categories, filters and sorting.
+- Trackers: MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Simkl, Bangumi and more.
+- **Migrate a whole source at once** when an extension goes away: **Browse → Migrate**, pick the source, **Migrate all**. Every entry is matched by title on the new source and moved with its progress; anything without a confident match stays for you to move by hand.
+- Backups to a file or the cloud folder of your choice, and restoring backups from other Tachiyomi-family apps.
 
-## Contributing
+## Download
 
-[Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
+Get the APK from [Releases](https://github.com/axiuhh/Baikal/releases):
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+- `baikal-arm64-v8a-<version>.apk` is for almost every modern phone.
+- `baikal-<version>.apk` works on any device if you're not sure.
 
-Before reporting a new issue, take a look at the [FAQ](https://aniyomi.org/docs/faq/general), the [changelog](https://aniyomi.org/changelogs/) and the already opened [issues](https://github.com/aniyomiorg/aniyomi/issues); if you got any questions, join our [Discord server](https://discord.gg/F32UjdJZrR).
+Baikal installs alongside other apps of its kind rather than replacing them.
 
-### Repositories
+## Help
 
-[![aniyomiorg/aniyomi-website - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-website&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-website/)
-[![aniyomiorg/aniyomi-mpv-lib - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-mpv-lib&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-mpv-lib/)
+### Extensions
+Baikal doesn't include or make extensions, and can't fix them. Add an extension repository under **Settings → Browse → Extension repos** by pasting its index URL, then install extensions from **Browse → Extensions**. When one stops working, check for an update to it first, and report problems to whoever maintains it.
 
-### Credits
+### When a source goes away
+Use **Browse → Migrate** to move entries to another source: tap one entry to search for it yourself, or **Migrate all** to move every entry of that source at once.
 
-Thank you to all the people who have contributed!
+### Storage and local files
+On first launch Baikal asks for a folder to keep downloads, backups and local files in; change it under **Settings → Data and storage**. To read or watch files already on your phone, put them in that folder's `local` subfolders, one folder per series, and open **Local source** under **Browse**.
 
-<a href="https://github.com/aniyomiorg/aniyomi/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=aniyomiorg/aniyomi" alt="Aniyomi app contributors" title="Aniyomi app contributors" width="800"/>
-</a>
+### Library updates
+Library updates run in the background on the schedule set in **Settings → Library**. If an update reports errors, open the entry in WebView (from its menu) to pass a website's checks, and keep extensions up to date. Updating a very large library too often can make sources slow or block you.
 
-### Disclaimer
+### Tracking
+Log in to trackers under **Settings → Tracking**, then link an entry from its tracking button. Progress syncs as you read and watch.
 
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
+### Something else
+[Open an issue](https://github.com/axiuhh/Baikal/issues) with your Baikal version (from **More → About**), your device and Android version, and what happens.
 
-### License
+## Privacy
 
-<pre>
-Copyright © 2015 Javier Tomás
-Copyright © 2024 Mihon Open Source Project
-Copyright © 2024 Aniyomi Open Source Project
+Baikal has no accounts or servers of its own and sends no analytics. It talks to the sources and trackers you choose.
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+## License
 
-http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-</pre>
-
-</div>
+Baikal is licensed under the [Apache License 2.0](LICENSE). It is built on open-source projects in the Tachiyomi family and on a WebGPU page viewer under the MIT license ([`webgpuviewer/LICENSE`](webgpuviewer/LICENSE)); their copyright notices are kept with their code. The logo is drawn from the outlines of the Noto Sans fonts (SIL Open Font License).
