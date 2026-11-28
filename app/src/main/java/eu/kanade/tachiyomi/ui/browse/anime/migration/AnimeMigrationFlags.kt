@@ -95,6 +95,18 @@ object AnimeMigrationFlags {
         return flags
     }
 
+    /**
+     * Every flag, for migrating a whole source at once: each one only acts on an entry it
+     * applies to, as a custom cover or downloads do.
+     */
+    fun getBulkFlags(defaultSelectedBitMap: Int): List<AnimeMigrationFlag> = listOf(
+        AnimeMigrationFlag.create(EPISODES, defaultSelectedBitMap, AYMR.strings.episodes),
+        AnimeMigrationFlag.create(CATEGORIES, defaultSelectedBitMap, MR.strings.categories),
+        AnimeMigrationFlag.create(CUSTOM_COVER, defaultSelectedBitMap, MR.strings.custom_cover),
+        AnimeMigrationFlag.create(CUSTOM_BACKGROUND, defaultSelectedBitMap, AYMR.strings.custom_background),
+        AnimeMigrationFlag.create(DELETE_DOWNLOADED, defaultSelectedBitMap, MR.strings.delete_downloaded),
+    )
+
     /** Returns a bit map of selected flags. */
     fun getSelectedFlagsBitMap(
         selectedFlags: List<Boolean>,

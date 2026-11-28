@@ -170,14 +170,15 @@ internal class MigrateMangaDialogScreenModel(
         Injekt.get<TrackerManager>().trackers.filterIsInstance<EnhancedMangaTracker>()
     }
 
+    /** @return whether the migration went through - bulk migration reports the ones that didn't. */
     suspend fun migrateManga(
         oldManga: Manga,
         newManga: Manga,
         replace: Boolean,
         flags: Int,
-    ) {
+    ): Boolean {
         migrateFlags.set(flags)
-        val source = sourceManager.get(newManga.source) ?: return
+        val source = sourceManager.get(newManga.source) ?: return false
         val prevSource = sourceManager.get(oldManga.source)
 
         mutableState.update { it.copy(isMigrating = true) }
@@ -194,10 +195,12 @@ internal class MigrateMangaDialogScreenModel(
                 replace = replace,
                 flags = flags,
             )
+            return true
         } catch (_: Throwable) {
             // Explicitly stop if an error occurred; the dialog normally gets popped at the end
             // anyway
             mutableState.update { it.copy(isMigrating = false) }
+            return false
         }
     }
 

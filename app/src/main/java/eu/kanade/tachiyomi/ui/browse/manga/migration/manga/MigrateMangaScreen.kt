@@ -10,6 +10,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.manga.MigrateMangaScreen
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.browse.manga.migration.bulk.BulkMigrateMangaScreen
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaSearchScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.util.system.toast
@@ -40,6 +41,7 @@ data class MigrateMangaScreen(
             state = state,
             onClickItem = { navigator.push(MigrateMangaSearchScreen(it.id)) },
             onClickCover = { navigator.push(MangaScreen(it.id)) },
+            onClickBulkMigrate = { navigator.push(BulkMigrateMangaScreen(sourceId)) },
         )
 
         LaunchedEffect(Unit) {

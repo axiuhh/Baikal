@@ -613,6 +613,24 @@
     <string name="show_episode_previews">Episode thumbnails</string>
     <string name="show_episode_summaries">Episode summaries</string>
 
+    <!-- Baikal: bulk migration -->
+    <string name="action_bulk_migrate">Migrate all</string>
+    <string name="bulk_migrate_pick_source_summary">Pick the source to move these %1$d entries from %2$s to. Each one is searched for there by title, and moved where the same title is found.</string>
+    <string name="bulk_migrate_options_title">Migrate %1$d entries to %2$s</string>
+    <string name="bulk_migrate_keep_old">Keep the old entries in the library too (copy instead of move)</string>
+    <string name="bulk_migrate_progress">Migrating to %3$s: %1$d of %2$d</string>
+    <string name="bulk_migrate_done">%1$d of %2$d migrated to %3$s</string>
+    <string name="bulk_migrate_done_left">The rest are still on %s, in its migration list: tap one there to search for it by hand.</string>
+    <string name="bulk_migrate_stopped">Stopped. Entries that weren\'t reached are still on the old source.</string>
+    <string name="bulk_migrate_stop">Stop</string>
+    <string name="bulk_migrate_status_waiting">Waiting</string>
+    <string name="bulk_migrate_status_searching">Searching…</string>
+    <string name="bulk_migrate_status_migrating">Migrating to “%s”…</string>
+    <string name="bulk_migrate_status_migrated">Migrated to “%s”</string>
+    <string name="bulk_migrate_status_not_found">No matching title found: migrate it by hand</string>
+    <string name="bulk_migrate_status_skipped">Has seasons: migrate it by hand</string>
+    <string name="bulk_migrate_status_failed">Failed: %s</string>
+    <string name="bulk_migrate_status_failed_migrate">Couldn\'t migrate to “%s”</string>
     <!-- Baikal: WebGPU manga reader (ported from Mihon 0.20 / Foldchiyomi) -->
     <string name="pref_high_quality_renderer">Use high quality renderer</string>
     <string name="pref_high_quality_renderer_summary">Draws pages on the GPU, for two-page spreads and page turn animations. Turn off to use the classic reader</string>
