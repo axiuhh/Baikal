@@ -48,6 +48,11 @@ object SettingsReaderScreen : SearchableSettings {
                     .toImmutableMap(),
                 title = stringResource(MR.strings.pref_viewer_type),
             ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.askReadingMode(),
+                title = stringResource(AYMR.strings.pref_ask_reading_mode),
+                subtitle = stringResource(AYMR.strings.pref_ask_reading_mode_summary),
+            ),
             Preference.PreferenceItem.ListPreference(
                 preference = readerPref.doubleTapAnimSpeed(),
                 entries = persistentMapOf(

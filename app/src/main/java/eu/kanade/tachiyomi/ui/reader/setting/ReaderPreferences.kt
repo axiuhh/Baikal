@@ -118,6 +118,9 @@ class ReaderPreferences(
         false,
     )
 
+    /** Ask for a reading mode the first time a series without one of its own is opened. */
+    fun askReadingMode() = preferenceStore.getBoolean("ask_reading_mode", true)
+
     /** Two pages side by side - the high quality renderer only. */
     fun dualPageView() = preferenceStore.getEnum("pref_dual_page_view", DualPageView.UNFOLDED)
 
