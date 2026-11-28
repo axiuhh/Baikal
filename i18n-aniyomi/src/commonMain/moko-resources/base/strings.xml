@@ -614,6 +614,14 @@
     <string name="show_episode_summaries">Episode summaries</string>
 
     <!-- Baikal: bulk migration -->
+    <string name="extension_repos_export">Export extension repos</string>
+    <string name="extension_repos_export_summary">Save your anime and manga extension repos to a small file, to set up a fresh install in seconds</string>
+    <string name="extension_repos_import">Import extension repos</string>
+    <string name="extension_repos_import_summary">Add the repos from an exported file. Ones you already have are skipped</string>
+    <string name="extension_repos_exported">Exported %d repos</string>
+    <string name="extension_repos_imported">Added %1$d repos, %2$d were already added</string>
+    <string name="extension_repos_import_failed">Couldn\'t add:\n%s</string>
+    <string name="extension_repos_transfer_failed">Couldn\'t read or write the file: %s</string>
     <string name="category_reading_mode">Reading mode</string>
     <string name="category_reading_mode_title">Reading mode for %s</string>
     <string name="category_reading_mode_summary">Series in this category open in this mode, unless you picked one for the series itself. Ahead of the app\'s default, and of asking when a series is first opened.</string>
