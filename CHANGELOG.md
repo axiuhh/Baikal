@@ -2,7 +2,19 @@
 
 All notable changes to Baikal are documented here.
 
-## [1.0.0] - Unreleased
+## [1.1.0] - Unreleased
+
+### Added
+- **Reading modes for categories.** Give a manga category a reading mode (the new button on its row in **More → Categories**), and series in it without one of their own open in it — no question on first opening. Tag your Western comics "Comics", set it to left to right, and keep right to left as the default.
+- **Ice**, Baikal's own theme and now its default: snow-white and Baikal blue by day, lake-night navy and glacier cyan in the dark.
+- **Library look** under **Settings → Appearance**: cover corners and the space between covers.
+- **Export / import extension repos** under **Settings → Browse**: your repos alone, in a small file, to set a fresh install up in seconds.
+- **Skip openings marked in the video.** Chapters named like "Opening", "OP", "Ending" or "ED" in the file now get the Skip button, and an episode with a known opening teaches its series the intro length for the quick skip.
+
+### Fixed
+- The choices in "How does this series read?" were cut short ("Paged (left…"); they're now full-width rows that fit, on the cover screen too.
+
+## [1.0.0] - 2026-11-28
 
 The first release of Baikal.
 

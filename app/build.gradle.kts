@@ -20,8 +20,8 @@ android {
         // Baikal: its own id, so it installs alongside the app it was forked from.
         applicationId = "app.baikal"
 
-        versionCode = 133
-        versionName = "1.0.0"
+        versionCode = 134
+        versionName = "1.1.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")

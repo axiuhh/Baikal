@@ -18,19 +18,22 @@ Baikal is a free, open-source app for Android to watch anime and read manga, com
 
 ### Watching
 - A full player built on mpv, with subtitles, audio tracks, custom buttons and picture-in-picture.
+- Skip the opening and ending in one tap — from markers in the video, crowd-sourced timestamps (AniSkip), or the intro length each series remembers.
 - Episodes, seasons, downloads and progress kept with the rest of your library.
 
 ### Reading
 - **Two pages side by side on a foldable.** Unfold the phone and the reader shows a two-page spread; fold it and the cover screen goes back to one page — in place, without reloading. Pick *Always*, *When wide* or *Never* instead under **Dual page view**.
 - **A page curl that follows your finger.** Grab the edge or a corner and the page rolls over, showing the back of the sheet and casting shadows; spreads turn like a book. Other transitions, or none, are in the reader's settings, with an optional paper-flip sound.
 - **Bubble zoom.** Double-tap (or long-press) a speech bubble and it lifts off the page, enlarged and sharpened on the phone's GPU. Swipe for the next bubble in reading order; **Zoom to panel** frames the panel under your finger instead.
-- **Asks how a new series reads** — right to left, left to right, vertical or webtoon — and remembers it for that series.
+- **Asks how a new series reads** — right to left, left to right, vertical or webtoon — and remembers it for that series. Or give a category a reading mode, and its series follow it without asking.
 - All drawn on the GPU by the high quality renderer (**Settings → Reader**), with the classic reader a switch away.
 
 ### Your library
 - Extensions and extension repositories, categories, filters and sorting.
 - Trackers: MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Simkl, Bangumi and more.
 - **Migrate a whole source at once** when an extension goes away: **Browse → Migrate**, pick the source, **Migrate all**. Every entry is matched by title on the new source and moved with its progress; anything without a confident match stays for you to move by hand.
+- Export your extension repos to a small file and import them on a new phone in seconds.
+- **Ice**, Baikal's own theme, among many, and a library whose covers can be sharp or round, packed or airy.
 - Backups to a file or the cloud folder of your choice, and restoring backups from other Tachiyomi-family apps.
 
 ## Download
