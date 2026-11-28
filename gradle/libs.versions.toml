@@ -67,6 +67,8 @@ flexible-adapter-core = "eu.davidea:flexible-adapter:5.1.0"
 photoview = "com.github.chrisbanes:PhotoView:2.3.0"
 directionalviewpager = "com.github.tachiyomiorg:DirectionalViewPager:1.0.0"
 insetter = "dev.chrisbanes.insetter:insetter:0.6.1"
+# Backdrop blur for the Frosted Ice effect (1.6.x: built on Compose 1.8, within the BOM).
+haze = "dev.chrisbanes.haze:haze:1.6.10"
 compose-materialmotion = "io.github.fornewid:material-motion-compose-core:2.0.1"
 compose-webview = "io.github.kevinnzou:compose-webview:0.33.6"
 compose-grid = "io.woong.compose.grid:grid:1.2.2"

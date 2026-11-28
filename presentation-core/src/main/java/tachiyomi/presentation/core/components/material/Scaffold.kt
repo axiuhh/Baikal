@@ -18,6 +18,7 @@
 
 package tachiyomi.presentation.core.components.material
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.MutableWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,6 +35,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -41,12 +43,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMaxBy
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlin.math.max
 
 /**
@@ -115,6 +120,11 @@ fun Scaffold(
 ) {
     // Tachiyomi: Handle consumed window insets
     val remainingWindowInsets = remember { MutableWindowInsets() }
+
+    // Baikal: Frosted Ice - the bars as frozen glass over the content scrolling under them.
+    val frosted = LocalFrostedIce.current
+    val hazeState = if (frosted) remember { HazeState() } else null
+    val extraBottomPadding = LocalScaffoldExtraBottomPadding.current
     androidx.compose.material3.Surface(
         modifier = Modifier
             .nestedScroll(topBarScrollBehavior.nestedScrollConnection)
@@ -129,10 +139,38 @@ fun Scaffold(
     ) {
         ScaffoldLayout(
             fabPosition = floatingActionButtonPosition,
-            topBar = { topBar(topBarScrollBehavior) },
+            topBar = {
+                if (hazeState != null) {
+                    Box(Modifier.frostedIce(hazeState, FrostEdge.Bottom)) {
+                        CompositionLocalProvider(LocalFrostedBar provides true) {
+                            topBar(topBarScrollBehavior)
+                        }
+                    }
+                } else {
+                    topBar(topBarScrollBehavior)
+                }
+            },
             startBar = startBar,
-            bottomBar = bottomBar,
-            content = content,
+            bottomBar = {
+                if (hazeState != null) {
+                    Box(Modifier.frostedIce(hazeState, FrostEdge.Top)) {
+                        CompositionLocalProvider(LocalFrostedBar provides true, content = bottomBar)
+                    }
+                } else {
+                    bottomBar()
+                }
+            },
+            content = { padding ->
+                // Scaffolds inside this one have their own bars: the extra padding was for this one.
+                CompositionLocalProvider(LocalScaffoldExtraBottomPadding provides 0.dp) {
+                    if (hazeState != null) {
+                        Box(Modifier.hazeSource(hazeState)) { content(padding) }
+                    } else {
+                        content(padding)
+                    }
+                }
+            },
+            extraBottomPadding = extraBottomPadding,
             snackbar = snackbarHost,
             contentWindowInsets = remainingWindowInsets,
             fab = floatingActionButton,
@@ -163,6 +201,7 @@ private fun ScaffoldLayout(
     fab: @Composable () -> Unit,
     contentWindowInsets: WindowInsets,
     bottomBar: @Composable () -> Unit,
+    extraBottomPadding: Dp = 0.dp,
 ) {
     SubcomposeLayout { constraints ->
         val layoutWidth = constraints.maxWidth
@@ -178,7 +217,8 @@ private fun ScaffoldLayout(
         layout(layoutWidth, layoutHeight) {
             val leftInset = contentWindowInsets.getLeft(this@SubcomposeLayout, layoutDirection)
             val rightInset = contentWindowInsets.getRight(this@SubcomposeLayout, layoutDirection)
-            val bottomInset = contentWindowInsets.getBottom(this@SubcomposeLayout)
+            // Baikal: plus a frosted bar drawn over the content from outside - LocalScaffoldExtraBottomPadding.
+            val bottomInset = contentWindowInsets.getBottom(this@SubcomposeLayout) + extraBottomPadding.roundToPx()
 
             // Tachiyomi: Add startBar slot for Navigation Rail
             val startBarPlaceables = subcompose(ScaffoldLayoutContent.StartBar, startBar).fastMap {
@@ -261,16 +301,18 @@ private fun ScaffoldLayout(
                 val insets = contentWindowInsets.asPaddingValues(this@SubcomposeLayout)
                 val fabOffsetDp = fabOffsetFromBottom?.toDp() ?: 0.dp
                 val bottomBarHeightPx = bottomBarHeight ?: 0
+                // Baikal: a frosted top bar's box is there even with no bar in it, at no height.
+                val hasTopBar = topBarPlaceables.isNotEmpty() && topBarHeight != 0
                 val innerPadding = PaddingValues(
                     top =
-                    if (topBarPlaceables.isEmpty()) {
+                    if (!hasTopBar) {
                         insets.calculateTopPadding()
                     } else {
                         topBarHeight.toDp()
                     },
                     // Tachiyomi: Also take account of fab height when providing inner padding
                     bottom = if (bottomBarPlaceables.isEmpty() || bottomBarHeightPx == 0) {
-                        max(insets.calculateBottomPadding(), fabOffsetDp)
+                        max(insets.calculateBottomPadding() + extraBottomPadding, fabOffsetDp)
                     } else {
                         max(bottomBarHeightPx.toDp(), fabOffsetDp)
                     },

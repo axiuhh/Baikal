@@ -2,7 +2,15 @@
 
 All notable changes to Baikal are documented here.
 
-## [1.1.0] - Unreleased
+## [1.2.0] - Unreleased
+
+### Added
+- **Baikal visual effects**, under **Settings → Appearance**, with a master switch and one for each:
+  - **Frosted Ice**: top bars, the navigation bar, search bars and sheets as frozen glass — what scrolls behind them blurred (Android 12 and newer; tinted before), a crisp icy 1dp edge, and frost gathering along the outer edge. Sheets blur the whole app behind them where the device allows it.
+  - **3D cover tilt**: press a library cover and drag, and it tilts towards your finger with a glint of icy light, springing back flat when you let go. Scrolling and long-press selection work as before.
+  - **Opening a series**: *Droplet* spreads the series' screen in a circle from the exact point you tapped, with ripples at its edge, and draws back into it when you go back; or *Thaw* (from a frosted blur to sharp), *Rise* (up from below), or *Standard*.
+
+## [1.1.0] - 2026-11-28
 
 ### Added
 - **Reading modes for categories.** Give a manga category a reading mode (the new button on its row in **More → Categories**), and series in it without one of their own open in it — no question on first opening. Tag your Western comics "Comics", set it to left to right, and keep right to left as the default.

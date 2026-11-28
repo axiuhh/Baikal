@@ -4,6 +4,7 @@ import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.CoverCorners
 import eu.kanade.domain.ui.model.GridSpacing
 import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.domain.ui.model.SeriesTransition
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
@@ -22,6 +23,19 @@ class UiPreferences(
 
     /** Baikal starts in its own Ice theme; the others, wallpaper colours included, are a tap away. */
     fun appTheme() = preferenceStore.getEnum("pref_app_theme", AppTheme.ICE)
+
+    // Baikal visual effects: a master switch over the three.
+
+    fun baikalEffects() = preferenceStore.getBoolean("pref_baikal_effects", true)
+
+    /** Bars, sheets and search bars as frozen glass. */
+    fun frostedIce() = preferenceStore.getBoolean("pref_baikal_frosted_ice", true)
+
+    /** Library covers tilt in 3D under a finger. */
+    fun coverTilt() = preferenceStore.getBoolean("pref_baikal_cover_tilt", true)
+
+    /** How a series opens from its cover. */
+    fun seriesTransition() = preferenceStore.getEnum("pref_baikal_series_transition", SeriesTransition.DROPLET)
 
     /** How round the corners of library covers are. */
     fun libraryCoverCorners() = preferenceStore.getEnum("pref_library_cover_corners", CoverCorners.ROUNDED)

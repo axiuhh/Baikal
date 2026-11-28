@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.LocalBaikalEffects
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.plus
@@ -28,7 +29,8 @@ internal fun LazyLibraryGrid(
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val corners by uiPreferences.libraryCoverCorners().collectAsState()
     val spacing by uiPreferences.libraryGridSpacing().collectAsState()
-    val look = remember(corners, spacing) { LibraryLook(corners.radius, spacing.spacing) }
+    val coverTilt = LocalBaikalEffects.current.coverTilt
+    val look = remember(corners, spacing, coverTilt) { LibraryLook(corners.radius, spacing.spacing, coverTilt) }
 
     CompositionLocalProvider(LocalLibraryLook provides look) {
         FastScrollLazyVerticalGrid(

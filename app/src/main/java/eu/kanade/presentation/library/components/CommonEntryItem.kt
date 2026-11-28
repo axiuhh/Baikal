@@ -50,7 +50,12 @@ import tachiyomi.domain.entries.EntryCover as EntryCoverModel
 
 /** Library cover corners and spacing, from Settings > Appearance - see [LazyLibraryGrid]. */
 @Immutable
-data class LibraryLook(val coverCorner: Dp = 4.dp, val gridSpacing: Dp = 4.dp)
+data class LibraryLook(
+    val coverCorner: Dp = 4.dp,
+    val gridSpacing: Dp = 4.dp,
+    /** Covers tilt in 3D under a finger - Baikal visual effects. Library grids only. */
+    val coverTilt: Boolean = false,
+)
 
 val LocalLibraryLook = staticCompositionLocalOf { LibraryLook() }
 
@@ -254,10 +259,12 @@ private fun EntryGridCover(
     badgesEnd: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (BoxScope.() -> Unit)? = null,
 ) {
+    val look = LocalLibraryLook.current
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(ItemCover.Book.ratio),
+            .aspectRatio(ItemCover.Book.ratio)
+            .iceTilt(enabled = look.coverTilt, cornerRadius = look.coverCorner),
     ) {
         cover()
         content?.invoke(this)

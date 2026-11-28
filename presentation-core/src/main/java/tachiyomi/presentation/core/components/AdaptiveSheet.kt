@@ -47,6 +47,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import tachiyomi.presentation.core.components.material.LocalFrostedIce
+import tachiyomi.presentation.core.components.material.LocalFrostedSheetBlur
+import tachiyomi.presentation.core.components.material.frostTint
+import tachiyomi.presentation.core.components.material.frostedSheetEdge
+import tachiyomi.presentation.core.components.material.frostedSheetFrost
 import kotlin.math.roundToInt
 
 private val sheetAnimationSpec = tween<Float>(durationMillis = 350)
@@ -61,6 +66,16 @@ fun AdaptiveSheet(
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    // Baikal: Frosted Ice - the app blurred behind (where the window allows it), under an icy tint.
+    val frosted = LocalFrostedIce.current
+    val blurBehind = LocalFrostedSheetBlur.current
+    val sheetColor = when {
+        !frosted -> MaterialTheme.colorScheme.surfaceContainerHigh
+        blurBehind -> frostTint(alpha = 0.74f)
+        else -> frostTint(alpha = 0.95f)
+    }
+    val sheetEdge = if (frosted) Modifier.frostedSheetEdge(MaterialTheme.shapes.extraLarge) else Modifier
+    val sheetFrost = if (frosted) Modifier.frostedSheetFrost() else Modifier
     val maxWidth = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
         600.dp
     } else {
@@ -101,12 +116,13 @@ fun AdaptiveSheet(
                     )
                     .systemBarsPadding()
                     .padding(vertical = 16.dp)
-                    .then(modifier),
+                    .then(modifier)
+                    .then(sheetEdge),
                 shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = sheetColor,
                 content = {
                     BackHandler(enabled = alpha > 0f, onBack = internalOnDismissRequest)
-                    content()
+                    Box(modifier = sheetFrost) { content() }
                 },
             )
 
@@ -184,15 +200,16 @@ fun AdaptiveSheet(
                         enabled = enableSwipeDismiss,
                     )
                     .navigationBarsPadding()
-                    .statusBarsPadding(),
+                    .statusBarsPadding()
+                    .then(sheetEdge),
                 shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = sheetColor,
                 content = {
                     BackHandler(
                         enabled = anchoredDraggableState.targetValue == 0,
                         onBack = internalOnDismissRequest,
                     )
-                    content()
+                    Box(modifier = sheetFrost) { content() }
                 },
             )
 
