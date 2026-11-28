@@ -79,6 +79,9 @@ private const val STREAM_CHUNK = 1 shl 18
 /** Longest a streaming feed waits before rechecking that the page is still wanted. */
 private const val STREAM_WAIT_MS = 1000L
 
+/** How long a page may take to decode before its progress circle is drawn. */
+private const val PROGRESS_GRACE_MS = 400L
+
 /** Least time between feeds, so a trickle of small reads decodes and uploads in batches. */
 private const val STREAM_BATCH_MS = 33L
 
@@ -567,6 +570,13 @@ open class WebGpuViewer(
             homeScale = 1f
         }
 
+        /** When this page started waiting; see [PROGRESS_GRACE_MS]. */
+        private val createdAt = SystemClock.uptimeMillis()
+
+        /** The redraw that brings the circle in, once the grace period is over. */
+        @Volatile
+        private var revealScheduled = false
+
         @Volatile
         private var progressValue: Float = 0f
         private var progressJob: Job? = null
@@ -619,6 +629,19 @@ open class WebGpuViewer(
         override fun render(dst: GPUTexture, x: Float, y: Float, scale: Float) {
             // Its own footprint, so the page carries its background wherever a transition puts it.
             fillPage(dst, x, y, scale, backgroundColor)
+
+            // A page that decodes quickly appears without a progress circle flashing up first.
+            val waited = SystemClock.uptimeMillis() - createdAt
+            if (waited < PROGRESS_GRACE_MS) {
+                if (!revealScheduled) {
+                    revealScheduled = true
+                    this@WebGpuViewer.scope.launch {
+                        delay(PROGRESS_GRACE_MS - waited)
+                        invalidate()
+                    }
+                }
+                return
+            }
 
             val cx = dst.width * (0.5f + scale * x)
             val cy = dst.height * (0.5f + scale * y)
@@ -813,7 +836,10 @@ open class WebGpuViewer(
      * Check if dual page mode is currently active based on config and view dimensions.
      * Dual page is never active for continuous (scrolling) viewers.
      */
-    fun isDualPageMode(): Boolean {
+    fun isDualPageMode(): Boolean = isDualPageMode(pager.state.width, pager.state.height)
+
+    /** [isDualPageMode] for a surface of [width] x [height] pixels - 0 when not yet sized. */
+    private fun isDualPageMode(width: Int, height: Int): Boolean {
         if (isContinuous) return false
         return when (config.dualPageView) {
             ReaderPreferences.DualPageView.NEVER -> false
@@ -822,7 +848,6 @@ open class WebGpuViewer(
             // reader, and a resize redraws with whatever this says. The window's width stands in
             // until the surface has a size.
             ReaderPreferences.DualPageView.UNFOLDED -> {
-                val width = pager.state.width
                 val widthDp = if (width > 0) {
                     width / activity.resources.displayMetrics.density
                 } else {
@@ -831,8 +856,6 @@ open class WebGpuViewer(
                 widthDp >= UNFOLDED_MIN_WIDTH_DP
             }
             ReaderPreferences.DualPageView.WIDE -> {
-                val width = pager.state.width
-                val height = pager.state.height
                 width > 0 && height > 0 && width.toFloat() / height > 1f
             }
         }
@@ -895,6 +918,61 @@ open class WebGpuViewer(
         Transition.invalidateCache()
         pager.state.invalidate()
         return shifted
+    }
+
+    /** The transition and cutout mode for one page or two - cheap, nothing decodes again. */
+    private fun applyLayoutMode(isDual: Boolean) {
+        pager.state.apply {
+            val animation = if (isDual) config.transitionAnimationDual else config.transitionAnimation
+            // "Animate page transitions" off turns every transition into a cut.
+            transition = when (if (config.usePageTransitions) animation else TransitionAnimation.NONE) {
+                TransitionAnimation.BASIC -> if (isVertical) TransitionBasic.Vertical else TransitionBasic
+                // The finger-tracked page curl.
+                TransitionAnimation.FLIP -> TransitionCurl
+                TransitionAnimation.FLIP_LEFT -> TransitionFlipLeft
+                TransitionAnimation.FLIP_RIGHT -> TransitionFlipRight
+                TransitionAnimation.STACK_LEFT -> TransitionStackLeft
+                TransitionAnimation.STACK_RIGHT -> TransitionStackRight
+                TransitionAnimation.STACK_UP -> TransitionStackUp
+                TransitionAnimation.STACK_DOWN -> TransitionStackDown
+                TransitionAnimation.SPHERE -> TransitionSphere
+                TransitionAnimation.CUBE_INSIDE -> TransitionCube
+                TransitionAnimation.CUBE_OUTSIDE -> TransitionCubeOuter
+                TransitionAnimation.FADE -> TransitionFade
+                TransitionAnimation.FADE_WHITE -> TransitionFadeWhite
+                TransitionAnimation.NONE -> TransitionNone
+            }
+
+            when (if (isDual) config.cutoutModeDual else config.cutoutMode) {
+                ReaderPreferences.CutoutMode.IGNORE -> avoidCutout = false
+                ReaderPreferences.CutoutMode.AVOID -> {
+                    avoidCutout = true
+                    alwaysAvoidCutout = false
+                }
+
+                ReaderPreferences.CutoutMode.SHIFT -> {
+                    avoidCutout = true
+                    alwaysAvoidCutout = true
+                }
+            }
+        }
+    }
+
+    /**
+     * The reader went from one page to two or back without being recreated - a fold or an
+     * unfold. Spreads are rebuilt from the pages already decoded, as [toggleSpreadShift] does.
+     */
+    private fun onDualPageModeChanged(isDual: Boolean) {
+        applyLayoutMode(isDual)
+        synchronized(lock) {
+            for (cached in pageCache.values) {
+                val reader = cached as? ViewerReaderPage ?: continue
+                reader.spreadPage?.let(::cleanupImage)
+                reader.spreadPage = null
+            }
+        }
+        Transition.invalidateCache()
+        pager.state.invalidate()
     }
 
     /** Registers whether [page] stands alone, for [spreadStartIndex]. Must hold [lock]. */
@@ -1078,46 +1156,28 @@ open class WebGpuViewer(
             if (!isContinuous && !activity.isScrollingThroughPages) pageTurnSound?.play()
         }
 
+        // Folding or unfolding resizes the reader in place - it handles the configuration change
+        // rather than being recreated - so the decoded pages stay. Where that flips between one
+        // page and two, only the layout follows: no page decodes again.
+        pager.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            val width = right - left
+            val height = bottom - top
+            // The first layout, or no change in size: nothing was laid out for another mode.
+            if (oldRight - oldLeft <= 0 || (width == oldRight - oldLeft && height == oldBottom - oldTop)) {
+                return@addOnLayoutChangeListener
+            }
+            val wasDual = isDualPageMode(oldRight - oldLeft, oldBottom - oldTop)
+            val isDual = isDualPageMode(width, height)
+            if (wasDual != isDual) onDualPageModeChanged(isDual)
+        }
+
         config.imagePropertyChangedListener = {
             // A theme change comes through here.
             cachedBackgroundColor = null
             cachedOnBackgroundColor = null
 
-            val isDual = isDualPageMode()
+            applyLayoutMode(isDualPageMode())
             pager.state.apply {
-                val animation = if (isDual) config.transitionAnimationDual else config.transitionAnimation
-                // "Animate page transitions" off turns every transition into a cut.
-                transition = when (if (config.usePageTransitions) animation else TransitionAnimation.NONE) {
-                    TransitionAnimation.BASIC -> if (isVertical) TransitionBasic.Vertical else TransitionBasic
-                    // The finger-tracked page curl.
-                    TransitionAnimation.FLIP -> TransitionCurl
-                    TransitionAnimation.FLIP_LEFT -> TransitionFlipLeft
-                    TransitionAnimation.FLIP_RIGHT -> TransitionFlipRight
-                    TransitionAnimation.STACK_LEFT -> TransitionStackLeft
-                    TransitionAnimation.STACK_RIGHT -> TransitionStackRight
-                    TransitionAnimation.STACK_UP -> TransitionStackUp
-                    TransitionAnimation.STACK_DOWN -> TransitionStackDown
-                    TransitionAnimation.SPHERE -> TransitionSphere
-                    TransitionAnimation.CUBE_INSIDE -> TransitionCube
-                    TransitionAnimation.CUBE_OUTSIDE -> TransitionCubeOuter
-                    TransitionAnimation.FADE -> TransitionFade
-                    TransitionAnimation.FADE_WHITE -> TransitionFadeWhite
-                    TransitionAnimation.NONE -> TransitionNone
-                }
-
-                when (if (isDual) config.cutoutModeDual else config.cutoutMode) {
-                    ReaderPreferences.CutoutMode.IGNORE -> avoidCutout = false
-                    ReaderPreferences.CutoutMode.AVOID -> {
-                        avoidCutout = true
-                        alwaysAvoidCutout = false
-                    }
-
-                    ReaderPreferences.CutoutMode.SHIFT -> {
-                        avoidCutout = true
-                        alwaysAvoidCutout = true
-                    }
-                }
-
                 (this as? ImageViewerContinuousState)?.let {
                     backgroundColor = readerBackgroundColor()
                     homeScale = config.continuousMinWidth / 100f

@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -106,6 +107,8 @@ import java.io.ByteArrayOutputStream
 class ReaderActivity : BaseActivity() {
 
     companion object {
+        /** How long a chapter may take to load before the reader shows a spinner for it. */
+        private const val LOADING_INDICATOR_DELAY_MS = 400L
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
                 putExtra("manga", mangaId)
@@ -140,6 +143,17 @@ class ReaderActivity : BaseActivity() {
 
     var isScrollingThroughPages = false
         private set
+
+    /**
+     * The manifest has the reader handle screen size changes itself - a fold or an unfold, or a
+     * rotation - so the WebGPU reader keeps its decoded pages and just lays them out again. The
+     * classic viewers weren't built to resize in place, so for them the reader is recreated as
+     * it always was.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (viewModel.state.value.viewer !is WebGpuViewer) recreate()
+    }
 
     /**
      * Called when the activity is created. Initializes the presenter and configuration.
@@ -574,7 +588,12 @@ class ReaderActivity : BaseActivity() {
             showReadingModeToast(viewModel.getMangaReadingMode())
         }
 
-        loadingIndicator = ReaderProgressIndicator(this)
+        // Shown only if the chapter is still loading after a moment: a quick load - a downloaded
+        // chapter, or one already in memory - opens without a spinner flashing up first.
+        loadingIndicator = ReaderProgressIndicator(this).also { indicator ->
+            indicator.hide()
+            indicator.postDelayed({ indicator.show() }, LOADING_INDICATOR_DELAY_MS)
+        }
         binding.readerContainer.addView(loadingIndicator)
 
         startPostponedEnterTransition()
