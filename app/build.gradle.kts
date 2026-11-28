@@ -17,7 +17,8 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "xyz.jmir.tachiyomi.mi"
+        // Baikal: its own id, so it installs alongside Aniyomi.
+        applicationId = "app.baikal"
 
         versionCode = 132
         versionName = "0.18.2.1"
