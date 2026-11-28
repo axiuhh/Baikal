@@ -614,6 +614,10 @@
     <string name="show_episode_summaries">Episode summaries</string>
 
     <!-- Baikal: bulk migration -->
+    <string name="category_reading_mode">Reading mode</string>
+    <string name="category_reading_mode_title">Reading mode for %s</string>
+    <string name="category_reading_mode_summary">Series in this category open in this mode, unless you picked one for the series itself. Ahead of the app\'s default, and of asking when a series is first opened.</string>
+    <string name="category_reading_mode_none">Not set: use the app\'s default</string>
     <string name="action_bulk_migrate">Migrate all</string>
     <string name="bulk_migrate_pick_source_summary">Pick the source to move these %1$d entries from %2$s to. Each one is searched for there by title, and moved where the same title is found.</string>
     <string name="bulk_migrate_options_title">Migrate %1$d entries to %2$s</string>

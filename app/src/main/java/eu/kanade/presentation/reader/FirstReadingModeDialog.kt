@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilledTonalButton
@@ -22,8 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AdaptiveSheet
@@ -31,9 +29,7 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.SettingsIconGrid
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
-import tachiyomi.presentation.core.components.material.IconToggleButton
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -61,7 +57,12 @@ private fun DialogContent(
 ) {
     var selected by remember { mutableStateOf(initial) }
 
-    Column(modifier = Modifier.padding(vertical = 16.dp)) {
+    // Scrolls where it doesn't fit, as on a foldable's cover screen held sideways.
+    Column(
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 16.dp),
+    ) {
         Column(
             modifier = Modifier.padding(horizontal = SettingsItemsPaddings.Horizontal),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
@@ -77,17 +78,15 @@ private fun DialogContent(
             )
         }
 
-        SettingsIconGrid(MR.strings.pref_category_reading_mode) {
-            items(ReadingMode.entries - ReadingMode.DEFAULT) { mode ->
-                IconToggleButton(
-                    checked = mode == selected,
-                    onCheckedChange = { selected = mode },
-                    modifier = Modifier.fillMaxWidth(),
-                    imageVector = ImageVector.vectorResource(mode.iconRes),
-                    title = stringResource(mode.stringRes),
-                )
-            }
-        }
+        ReadingModeOptions(
+            options = ReadingMode.entries - ReadingMode.DEFAULT,
+            selected = selected,
+            onSelect = { selected = it },
+            modifier = Modifier.padding(
+                horizontal = SettingsItemsPaddings.Horizontal,
+                vertical = MaterialTheme.padding.small,
+            ),
+        )
 
         Row(
             modifier = Modifier.padding(horizontal = SettingsItemsPaddings.Horizontal),

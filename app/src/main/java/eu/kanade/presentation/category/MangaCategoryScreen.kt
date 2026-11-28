@@ -17,9 +17,11 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.category.components.CategoryFloatingActionButton
 import eu.kanade.presentation.category.components.CategoryListItem
 import eu.kanade.tachiyomi.ui.category.manga.MangaCategoryScreenState
+import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryReadingMode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
@@ -32,6 +34,7 @@ fun MangaCategoryScreen(
     onClickRename: (Category) -> Unit,
     onClickHide: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
+    onClickReadingMode: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
 ) {
     val lazyListState = rememberLazyListState()
@@ -58,6 +61,7 @@ fun MangaCategoryScreen(
             onClickRename = onClickRename,
             onClickHide = onClickHide,
             onClickDelete = onClickDelete,
+            onClickReadingMode = onClickReadingMode,
             onChangeOrder = onChangeOrder,
         )
     }
@@ -71,6 +75,7 @@ private fun CategoryContent(
     onClickRename: (Category) -> Unit,
     onClickHide: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
+    onClickReadingMode: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
 ) {
     val categoriesState = remember { categories.toMutableStateList() }
@@ -104,6 +109,8 @@ private fun CategoryContent(
                     onRename = { onClickRename(category) },
                     onHide = { onClickHide(category) },
                     onDelete = { onClickDelete(category) },
+                    readingModeIcon = ReadingMode.fromPreference(CategoryReadingMode.get(category)).iconRes,
+                    onReadingMode = { onClickReadingMode(category) },
                 )
             }
         }
