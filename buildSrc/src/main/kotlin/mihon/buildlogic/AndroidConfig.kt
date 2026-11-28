@@ -4,7 +4,9 @@ import org.gradle.api.JavaVersion as GradleJavaVersion
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget as KotlinJvmTarget
 
 object AndroidConfig {
-    const val COMPILE_SDK = 36
+    // 37: ca.mpreg:imagedecoder, Mihon's SSIV fork and the WebGPU reader all require it.
+    // targetSdk stays 36, so runtime behaviour is unchanged.
+    const val COMPILE_SDK = 37
     const val TARGET_SDK = 36
     const val MIN_SDK = 26
     const val NDK = "27.1.12297006"

@@ -14,8 +14,10 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.SettingsChipRow
@@ -60,10 +62,10 @@ internal fun ColumnScope.ReadingModePage(screenModel: ReaderSettingsScreenModel)
     }
 
     val viewer by screenModel.viewerFlow.collectAsState()
-    if (viewer is WebtoonViewer) {
-        WebtoonViewerSettings(screenModel)
-    } else {
-        PagerViewerSettings(screenModel)
+    when (viewer) {
+        is WebtoonViewer -> WebtoonViewerSettings(screenModel)
+        is WebGpuViewer -> WebGpuViewerSettings(screenModel)
+        else -> PagerViewerSettings(screenModel)
     }
 }
 
@@ -238,6 +240,151 @@ private fun ColumnScope.TapZonesItems(
                     label = { Text(stringResource(it.titleRes)) },
                 )
             }
+        }
+    }
+}
+
+/**
+ * The high quality renderer's settings. It has no use for the classic viewers' wide page
+ * splitting, rotation or webtoon side padding, so those aren't offered here.
+ */
+@Composable
+private fun ColumnScope.WebGpuViewerSettings(screenModel: ReaderSettingsScreenModel) {
+    HeadingItem(AYMR.strings.webgpu_viewer)
+
+    val viewer by screenModel.viewerFlow.collectAsState()
+    val isContinuous = (viewer as? WebGpuViewer)?.isContinuous == true
+
+    if (isContinuous) {
+        val navigationModeWebtoon by screenModel.preferences.navigationModeWebtoon().collectAsState()
+        val webtoonNavInverted by screenModel.preferences.webtoonNavInverted().collectAsState()
+        TapZonesItems(
+            selected = navigationModeWebtoon,
+            onSelect = screenModel.preferences.navigationModeWebtoon()::set,
+            invertMode = webtoonNavInverted,
+            onSelectInvertMode = screenModel.preferences.webtoonNavInverted()::set,
+        )
+
+        val numberFormat = remember { NumberFormat.getPercentInstance() }
+        val continuousMinWidth by screenModel.preferences.continuousMinWidth().collectAsState()
+        SliderItem(
+            value = continuousMinWidth,
+            valueRange = 1..100,
+            label = stringResource(AYMR.strings.pref_continuous_minwidth),
+            valueText = numberFormat.format(continuousMinWidth / 100f),
+            onChange = { screenModel.preferences.continuousMinWidth().set(it) },
+            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
+
+        val continuousGap by screenModel.preferences.continuousGap().collectAsState()
+        SliderItem(
+            value = continuousGap,
+            valueRange = 1..100,
+            label = stringResource(AYMR.strings.pref_continuous_gap),
+            valueText = numberFormat.format(continuousGap / 100f),
+            onChange = { screenModel.preferences.continuousGap().set(it) },
+            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
+
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_crop_borders),
+            pref = screenModel.preferences.cropBordersWebtoon(),
+        )
+        CheckboxItem(
+            label = stringResource(MR.strings.pref_webtoon_disable_zoom_out),
+            pref = screenModel.preferences.webtoonDisableZoomOut(),
+        )
+        return
+    }
+
+    val webGpuViewer = viewer as? WebGpuViewer
+    // Spreads are horizontal only: left to right, or right to left.
+    if (webGpuViewer?.isVertical == false) {
+        val dualPageView by screenModel.preferences.dualPageView().collectAsState()
+        SettingsChipRow(AYMR.strings.pref_dual_page_view) {
+            ReaderPreferences.DualPageView.entries.map {
+                FilterChip(
+                    selected = it == dualPageView,
+                    onClick = { screenModel.preferences.dualPageView().set(it) },
+                    label = { Text(stringResource(it.titleRes)) },
+                )
+            }
+        }
+    }
+    // Read live, like the viewer: "When unfolded" and "When wide" follow the screen.
+    val isDual = webGpuViewer?.isDualPageMode() == true
+
+    val navigationModePager by screenModel.preferences.navigationModePager().collectAsState()
+    val pagerNavInverted by screenModel.preferences.pagerNavInverted().collectAsState()
+    TapZonesItems(
+        selected = navigationModePager,
+        onSelect = screenModel.preferences.navigationModePager()::set,
+        invertMode = pagerNavInverted,
+        onSelectInvertMode = screenModel.preferences.pagerNavInverted()::set,
+    )
+
+    val imageScaleType by screenModel.preferences.imageScaleType().collectAsState()
+    SettingsChipRow(MR.strings.pref_image_scale_type) {
+        ReaderPreferences.ImageScaleTypeWebGpuViewer.forEach {
+            FilterChip(
+                selected = ReaderPreferences.ImageScaleType.getOrNull(imageScaleType - 1) == it,
+                onClick = {
+                    screenModel.preferences.imageScaleType().set(ReaderPreferences.ImageScaleType.indexOf(it) + 1)
+                },
+                label = { Text(stringResource(it)) },
+            )
+        }
+    }
+
+    val zoomStart by screenModel.preferences.zoomStart().collectAsState()
+    SettingsChipRow(MR.strings.pref_zoom_start) {
+        ReaderPreferences.ZoomStart.mapIndexed { index, it ->
+            FilterChip(
+                selected = zoomStart == index + 1,
+                onClick = { screenModel.preferences.zoomStart().set(index + 1) },
+                label = { Text(stringResource(it)) },
+            )
+        }
+    }
+
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_navigate_pan),
+        pref = screenModel.preferences.navigateToPan(),
+    )
+
+    if (isDual) {
+        // A spread is never cropped or landscape-zoomed; it has its own cutout mode.
+        val cutoutModeDual by screenModel.preferences.cutoutModeDual().collectAsState()
+        SettingsChipRow(AYMR.strings.pref_cutout_mode_dual) {
+            ReaderPreferences.CutoutMode.entries.forEach {
+                FilterChip(
+                    selected = it == cutoutModeDual,
+                    onClick = { screenModel.preferences.cutoutModeDual().set(it) },
+                    label = { Text(stringResource(it.titleRes)) },
+                )
+            }
+        }
+        return
+    }
+
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_crop_borders),
+        pref = screenModel.preferences.cropBorders(),
+    )
+
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_landscape_zoom),
+        pref = screenModel.preferences.landscapeZoom(),
+    )
+
+    val cutoutMode by screenModel.preferences.cutoutMode().collectAsState()
+    SettingsChipRow(AYMR.strings.pref_cutout_mode) {
+        ReaderPreferences.CutoutMode.entries.forEach {
+            FilterChip(
+                selected = it == cutoutMode,
+                onClick = { screenModel.preferences.cutoutMode().set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
         }
     }
 }

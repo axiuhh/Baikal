@@ -267,9 +267,12 @@ dependencies {
     implementation(platform(libs.coil.bom))
     implementation(libs.bundles.coil)
     implementation(libs.subsamplingscaleimageview) {
-        exclude(module = "image-decoder")
+        exclude(group = "ca.mpreg", module = "imagedecoder")
     }
     implementation(libs.image.decoder)
+
+    // The WebGPU reader: dual-page spreads, page curl and bubble zoom
+    implementation(projects.webgpuviewer)
 
     // UI libraries
     implementation(libs.material)

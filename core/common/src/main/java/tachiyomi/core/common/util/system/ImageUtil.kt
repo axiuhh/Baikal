@@ -21,13 +21,12 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import androidx.core.graphics.green
 import androidx.core.graphics.red
+import ca.mpreg.imagedecoder.ImageDecoder
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.system.GLUtil
 import logcat.LogPriority
 import okio.Buffer
 import okio.BufferedSource
-import tachiyomi.decoder.Format
-import tachiyomi.decoder.ImageDecoder
 import java.io.InputStream
 import java.util.Locale
 import kotlin.math.abs
@@ -49,14 +48,15 @@ object ImageUtil {
 
     fun findImageType(stream: InputStream): ImageType? {
         return try {
-            when (getImageType(stream)?.format) {
-                Format.Avif -> ImageType.AVIF
-                Format.Gif -> ImageType.GIF
-                Format.Heif -> ImageType.HEIF
-                Format.Jpeg -> ImageType.JPEG
-                Format.Jxl -> ImageType.JXL
-                Format.Png -> ImageType.PNG
-                Format.Webp -> ImageType.WEBP
+            when (ImageDecoder.open(stream).use { dec -> dec.format }) {
+                ImageDecoder.Format.JPEG -> ImageType.JPEG
+                ImageDecoder.Format.PNG -> ImageType.PNG
+                ImageDecoder.Format.WEBP -> ImageType.WEBP
+                ImageDecoder.Format.GIF -> ImageType.GIF
+                ImageDecoder.Format.AVIF -> ImageType.AVIF
+                ImageDecoder.Format.HEIF -> ImageType.HEIF
+                ImageDecoder.Format.JXL -> ImageType.JXL
+                ImageDecoder.Format.JP2 -> ImageType.JP2
                 else -> null
             }
         } catch (e: Exception) {
@@ -71,14 +71,13 @@ object ImageUtil {
 
     fun isAnimatedAndSupported(source: BufferedSource): Boolean {
         return try {
-            val type = getImageType(source.peek().inputStream()) ?: return false
             // https://coil-kt.github.io/coil/getting_started/#supported-image-formats
-            when (type.format) {
-                Format.Gif -> true
+            when (findImageType(source.peek().inputStream())) {
+                ImageType.GIF -> true
                 // Animated WebP on Android 9+
-                Format.Webp -> type.isAnimated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ImageType.WEBP -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isMultiPage(source)
                 // Animated Heif on Android 11+
-                Format.Heif -> type.isAnimated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ImageType.HEIF -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isMultiPage(source)
                 else -> false
             }
         } catch (e: Exception) {
@@ -86,22 +85,8 @@ object ImageUtil {
         }
     }
 
-    private fun getImageType(stream: InputStream): tachiyomi.decoder.ImageType? {
-        val bytes = ByteArray(32)
-
-        val length = if (stream.markSupported()) {
-            stream.mark(bytes.size)
-            stream.read(bytes, 0, bytes.size).also { stream.reset() }
-        } else {
-            stream.read(bytes, 0, bytes.size)
-        }
-
-        if (length == -1) {
-            return null
-        }
-
-        return ImageDecoder.findType(bytes)
-    }
+    private fun isMultiPage(source: BufferedSource): Boolean =
+        ImageDecoder.open(source.peek().inputStream()).use { dec -> dec.pages > 1 }
 
     enum class ImageType(val mime: String, val extension: String) {
         AVIF("image/avif", "avif"),
@@ -109,6 +94,7 @@ object ImageUtil {
         HEIF("image/heif", "heif"),
         JPEG("image/jpeg", "jpg"),
         JXL("image/jxl", "jxl"),
+        JP2("image/jp2", "jp2"),
         PNG("image/png", "png"),
         WEBP("image/webp", "webp"),
     }
@@ -336,9 +322,20 @@ object ImageUtil {
      * Algorithm for determining what background to accompany a comic/manga page
      */
     fun chooseBackground(context: Context, imageStream: InputStream): Drawable {
-        val decoder = ImageDecoder.newInstance(imageStream)
-        val image = decoder?.decode()
-        decoder?.recycle()
+        val image = try {
+            ImageDecoder.open(imageStream).use { it.decodeNext() to it.isHdr }.let { (frame, hdr) ->
+                frame.use {
+                    val config = if (hdr) Bitmap.Config.RGBA_F16 else Bitmap.Config.ARGB_8888
+                    createBitmap(frame.width, frame.height, config).also { bitmap ->
+                        frame.image.rewind()
+                        bitmap.copyPixelsFromBuffer(frame.image)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "chooseBackground: failed to decode" }
+            null
+        }
 
         val whiteColor = Color.WHITE
         if (image == null) return ColorDrawable(whiteColor)

@@ -19,6 +19,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -31,6 +32,8 @@ fun BottomReaderBar(
     cropEnabled: Boolean,
     onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
+    /** Null where there is no spread to shift - a single page, or a webtoon. */
+    onClickShiftSpread: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -59,6 +62,15 @@ fun BottomReaderBar(
                 painter = painterResource(if (cropEnabled) R.drawable.ic_crop_24dp else R.drawable.ic_crop_off_24dp),
                 contentDescription = stringResource(MR.strings.pref_crop_borders),
             )
+        }
+
+        if (onClickShiftSpread != null) {
+            IconButton(onClick = onClickShiftSpread) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_shift_spread_24dp),
+                    contentDescription = stringResource(AYMR.strings.action_shift_spread),
+                )
+            }
         }
 
         IconButton(onClick = onClickSettings) {

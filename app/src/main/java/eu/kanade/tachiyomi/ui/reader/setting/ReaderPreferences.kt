@@ -6,6 +6,7 @@ import dev.icerock.moko.resources.StringResource
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 
 class ReaderPreferences(
     private val preferenceStore: PreferenceStore,
@@ -117,6 +118,9 @@ class ReaderPreferences(
         false,
     )
 
+    /** Two pages side by side - the high quality renderer only. */
+    fun dualPageView() = preferenceStore.getEnum("pref_dual_page_view", DualPageView.UNFOLDED)
+
     // endregion
 
     // region Color filter
@@ -174,6 +178,24 @@ class ReaderPreferences(
 
     // endregion
 
+    // region High quality renderer (WebGPU)
+
+    fun transitionAnimation() =
+        preferenceStore.getEnum("webgpu_transition_animation", TransitionAnimation.BASIC)
+
+    fun transitionAnimationDual() =
+        preferenceStore.getEnum("webgpu_dual_transition_animation", TransitionAnimation.BASIC)
+
+    fun cutoutMode() = preferenceStore.getEnum("webgpu_cutout_mode", CutoutMode.AVOID)
+
+    fun cutoutModeDual() = preferenceStore.getEnum("webgpu_dual_cutout_mode", CutoutMode.IGNORE)
+
+    fun continuousMinWidth() = preferenceStore.getInt("webgpu_continuous_minwidth", 100)
+
+    fun continuousGap() = preferenceStore.getInt("webgpu_continuous_gap", 10)
+
+    // endregion
+
     enum class FlashColor {
         BLACK,
         WHITE,
@@ -202,6 +224,38 @@ class ReaderPreferences(
         LOWEST(47),
     }
 
+    enum class TransitionAnimation(val titleRes: StringResource) {
+        BASIC(AYMR.strings.transition_animation_basic),
+        FLIP(AYMR.strings.transition_animation_flip),
+        FLIP_LEFT(AYMR.strings.transition_animation_flip_left),
+        FLIP_RIGHT(AYMR.strings.transition_animation_flip_right),
+        STACK_LEFT(AYMR.strings.transition_animation_stack_left),
+        STACK_RIGHT(AYMR.strings.transition_animation_stack_right),
+        STACK_UP(AYMR.strings.transition_animation_stack_up),
+        STACK_DOWN(AYMR.strings.transition_animation_stack_down),
+        SPHERE(AYMR.strings.transition_animation_sphere),
+        CUBE_INSIDE(AYMR.strings.transition_animation_cube_inside),
+        CUBE_OUTSIDE(AYMR.strings.transition_animation_cube_outside),
+        FADE(AYMR.strings.transition_animation_fade),
+        FADE_WHITE(AYMR.strings.transition_animation_fade_white),
+        NONE(AYMR.strings.transition_animation_none),
+    }
+
+    enum class CutoutMode(val titleRes: StringResource) {
+        IGNORE(AYMR.strings.cutout_mode_ignore),
+        AVOID(AYMR.strings.cutout_mode_avoid),
+        SHIFT(AYMR.strings.cutout_mode_shift),
+    }
+
+    enum class DualPageView(val titleRes: StringResource) {
+        NEVER(AYMR.strings.dual_page_view_never),
+        ALWAYS(AYMR.strings.dual_page_view_always),
+
+        /** On a screen at least tablet-wide: a foldable unfolded, not on its cover screen. */
+        UNFOLDED(AYMR.strings.dual_page_view_unfolded),
+        WIDE(AYMR.strings.dual_page_view_wide),
+    }
+
     companion object {
         const val WEBTOON_PADDING_MIN = 0
         const val WEBTOON_PADDING_MAX = 25
@@ -224,6 +278,14 @@ class ReaderPreferences(
             MR.strings.scale_type_fit_height,
             MR.strings.scale_type_original_size,
             MR.strings.scale_type_smart_fit,
+        )
+
+        /** The scale types the high quality renderer supports - a subset of [ImageScaleType]. */
+        val ImageScaleTypeWebGpuViewer = listOf(
+            MR.strings.scale_type_fit_screen,
+            MR.strings.scale_type_fit_width,
+            MR.strings.scale_type_fit_height,
+            MR.strings.scale_type_original_size,
         )
 
         val ZoomStart = listOf(
