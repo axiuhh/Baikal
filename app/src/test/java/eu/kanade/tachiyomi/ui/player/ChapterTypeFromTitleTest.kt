@@ -31,7 +31,9 @@ class ChapterTypeFromTitleTest {
 
     @Test
     fun `everything else is just a chapter`() {
-        listOf(null, "", "Part A", "Part B", "Prologue", "Introduction", "Episode", "Preview", "Chapter 1", "Opera").forEach {
+        listOf(
+            null, "", "Part A", "Part B", "Prologue", "Introduction", "Episode", "Preview", "Chapter 1", "Opera",
+        ).forEach {
             assertEquals(ChapterType.Other, type(it), it.toString())
         }
     }
