@@ -105,6 +105,8 @@ android {
         unitTests.all {
             // Render the visual-effects tests on the GPU path, as phones do (shaders, blur).
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            // They host their content in the test activity only debug builds declare.
+            if (it.name.contains("Release")) it.filter.excludeTestsMatching("eu.kanade.presentation.effects.*")
         }
     }
 
