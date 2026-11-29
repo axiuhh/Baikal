@@ -32,10 +32,13 @@ internal fun LazyLibraryGrid(
     val coverTilt = LocalBaikalEffects.current.coverTilt
     val look = remember(corners, spacing, coverTilt) { LibraryLook(corners.radius, spacing.spacing, coverTilt) }
 
-    CompositionLocalProvider(LocalLibraryLook provides look) {
+    // 3D cover tilt: the grid follows the finger and tilts whichever cover it's over.
+    val tiltState = if (coverTilt) remember { CoverTiltState() } else null
+
+    CompositionLocalProvider(LocalLibraryLook provides look, LocalCoverTilt provides tiltState) {
         FastScrollLazyVerticalGrid(
             columns = if (columns == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(columns),
-            modifier = modifier,
+            modifier = if (tiltState != null) modifier.coverTiltTracking(tiltState) else modifier,
             contentPadding = contentPadding + PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(look.gridSpacing),
             horizontalArrangement = Arrangement.spacedBy(look.gridSpacing),

@@ -264,7 +264,7 @@ private fun EntryGridCover(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(ItemCover.Book.ratio)
-            .iceTilt(enabled = look.coverTilt, cornerRadius = look.coverCorner),
+            .coverTilt(LocalCoverTilt.current, look.coverCorner),
     ) {
         cover()
         content?.invoke(this)

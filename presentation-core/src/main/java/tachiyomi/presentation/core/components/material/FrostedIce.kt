@@ -9,11 +9,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
@@ -22,6 +27,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import kotlin.random.Random
 
 /*
  * Frosted Ice: bars, sheets and search bars as frozen glass - what's behind them blurred (Android 12
@@ -100,21 +106,58 @@ fun Modifier.frostedIce(state: HazeState?, edge: FrostEdge): Modifier = composed
     } else {
         Modifier.background(fallback)
     }
-    glass.drawBehind {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val rimWhite = Color.White.copy(alpha = if (dark) 0.5f else 0.9f)
+    val rimCyan = Color(0xFFBFEFFF).copy(alpha = if (dark) 0.3f else 0.55f)
+    val crystalLine = Color.White.copy(alpha = if (dark) 0.4f else 0.7f)
+    glass.drawWithCache {
         val line = 1.dp.toPx()
+        val random = Random(if (edge == FrostEdge.Bottom) 0x7EA1 else 0x7EA2)
+        // Ice rimming the side that meets the content: a ragged frosted band just inside the bar,
+        // icicles hanging out past it over the content (drawn, never touched).
+        val band = 4.dp.toPx()
+        val hang = 12.dp.toPx()
+        val rim = Path().apply {
+            addIceRim(
+                Size(size.width, band + hang),
+                if (edge ==
+                    FrostEdge.Bottom
+                ) {
+                    FrostSide.Top
+                } else {
+                    FrostSide.Bottom
+                },
+                band,
+                hang,
+                random,
+            )
+            translate(Offset(0f, if (edge == FrostEdge.Bottom) size.height - band else -hang))
+        }
+        val rimTop = if (edge == FrostEdge.Bottom) size.height - band else -hang
+        val rimBrush = Brush.verticalGradient(
+            colors = if (edge == FrostEdge.Bottom) listOf(rimWhite, rimCyan) else listOf(rimCyan, rimWhite),
+            startY = rimTop,
+            endY = rimTop + band + hang,
+        )
+        // A few crystals caught in the rim.
+        val crystals = Path()
+        repeat((size.width / 90.dp.toPx()).toInt().coerceAtLeast(2)) {
+            val x = random.nextFloat() * size.width
+            val y = if (edge == FrostEdge.Bottom) size.height - band * 0.5f else band * 0.5f
+            crystals.addDendrite(Offset(x, y), (3.dp + 5.dp * random.nextFloat()).toPx(), random)
+        }
         // Frost gathers along the outer edge - the screen's edge - and thins towards the content.
         val outer = if (edge == FrostEdge.Bottom) 0f else size.height
         val inner = if (edge == FrostEdge.Bottom) size.height else 0f
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to frost,
-                0.55f to Color.Transparent,
-                startY = outer,
-                endY = inner,
-            ),
-        )
+        val frostBrush = Brush.verticalGradient(0f to frost, 0.55f to Color.Transparent, startY = outer, endY = inner)
         val y = if (edge == FrostEdge.Bottom) size.height - line / 2 else line / 2
-        drawLine(edgeBrush, Offset(0f, y), Offset(size.width, y), strokeWidth = line)
+        onDrawBehind {
+            drawRect(frostBrush)
+            drawPath(rim, rimBrush)
+            drawPath(rim, crystalLine, style = Stroke(width = 0.75.dp.toPx()))
+            drawPath(crystals, crystalLine, style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+            drawLine(edgeBrush, Offset(0f, y), Offset(size.width, y), strokeWidth = line)
+        }
     }
 }
 
@@ -123,10 +166,35 @@ fun Modifier.frostedSheetEdge(shape: Shape = RectangleShape, width: Dp = 1.dp): 
     border(width, frostEdgeBrush(), shape)
 }
 
-/** Frost gathering along a sheet's top edge: for inside the sheet, above its glass and below its content. */
+/**
+ * Rime along a sheet's top edge and crystals in its corners: for inside the sheet, above its glass
+ * and below its content.
+ */
 fun Modifier.frostedSheetFrost(): Modifier = composed {
-    val frost = Color.White.copy(alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.05f else 0.18f)
-    drawBehind {
-        drawRect(Brush.verticalGradient(0f to frost, 0.25f to Color.Transparent))
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val frost = Color.White.copy(alpha = if (dark) 0.06f else 0.2f)
+    val rimWhite = Color.White.copy(alpha = if (dark) 0.42f else 0.85f)
+    val rimCyan = Color(0xFFBFEFFF).copy(alpha = if (dark) 0.22f else 0.5f)
+    val crystalLine = Color.White.copy(alpha = if (dark) 0.38f else 0.7f)
+    drawWithCache {
+        val random = Random(0x5EE7)
+        val band = 5.dp.toPx()
+        val rim = Path().apply {
+            addIceRim(Size(size.width, band + 9.dp.toPx()), FrostSide.Top, band, 9.dp.toPx(), random)
+        }
+        val rimBrush = Brush.verticalGradient(listOf(rimWhite, rimCyan), endY = band + 9.dp.toPx())
+        val crystals = Path()
+        val inset = 18.dp.toPx()
+        listOf(
+            Offset(inset, inset),
+            Offset(size.width - inset, inset),
+            Offset(inset, size.height - inset),
+            Offset(size.width - inset, size.height - inset),
+        ).forEach { crystals.addDendrite(it, 10.dp.toPx() + random.nextFloat() * 6.dp.toPx(), random) }
+        onDrawBehind {
+            drawRect(Brush.verticalGradient(0f to frost, 0.25f to Color.Transparent))
+            drawPath(rim, rimBrush)
+            drawPath(crystals, crystalLine, style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+        }
     }
 }
