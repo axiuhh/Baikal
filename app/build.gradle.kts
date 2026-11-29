@@ -102,6 +102,10 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Render the visual-effects tests on the GPU path, as phones do (shaders, blur).
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        }
     }
 
     packaging {

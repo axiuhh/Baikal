@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import kotlin.math.min
 import kotlin.random.Random
@@ -100,7 +100,8 @@ fun FrostOverlay(modifier: Modifier = Modifier) {
                 val crystalStroke = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round)
 
                 onDrawBehind {
-                    if (grain != null) {
+                    // Software drawing (a screenshot of the view, say) can't run shaders.
+                    if (grain != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                         drawRect(grain)
                     } else {
                         drawFrostVignette(reach, frostWhite, iceCyan)
@@ -134,8 +135,8 @@ private fun DrawScope.drawFrostVignette(reach: Float, frost: Color, ice: Color) 
 private const val FROST_SHADER = """
 uniform float2 size;
 uniform float reach;
-layout(color) uniform half4 frost;
-layout(color) uniform half4 ice;
+uniform half4 frost;
+uniform half4 ice;
 
 float hash(float2 p) {
     p = fract(p * float2(123.34, 456.21));
@@ -193,11 +194,13 @@ private fun frostShaderBrush(width: Float, height: Float, reach: Float, frost: C
         val shader = RuntimeShader(FROST_SHADER).apply {
             setFloatUniform("size", width, height)
             setFloatUniform("reach", reach)
-            setColorUniform("frost", frost.toArgb())
-            setColorUniform("ice", ice.toArgb())
+            // Plain half4s, not layout(color): every AGSL compiler takes these.
+            setFloatUniform("frost", frost.red, frost.green, frost.blue, frost.alpha)
+            setFloatUniform("ice", ice.red, ice.green, ice.blue, ice.alpha)
         }
         ShaderBrush(shader)
-    } catch (e: IllegalArgumentException) {
+    } catch (e: RuntimeException) {
+        // IllegalArgumentException where it won't compile; anything else the driver objects to, too.
         Log.w("FrostOverlay", "Frost shader unavailable", e)
         null
     }

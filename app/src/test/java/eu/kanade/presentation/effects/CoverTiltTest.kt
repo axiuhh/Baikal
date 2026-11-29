@@ -1,6 +1,7 @@
 package eu.kanade.presentation.effects
 
 import android.app.Application
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,15 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.effects.PixelChecks.drawn
 import eu.kanade.presentation.effects.PixelChecks.meanBrightness
-import eu.kanade.presentation.effects.PixelChecks.pixels
 import eu.kanade.presentation.library.components.EntryCompactGridItem
 import eu.kanade.presentation.library.components.LazyLibraryGrid
 import eu.kanade.presentation.theme.TachiyomiTheme
@@ -54,7 +54,7 @@ import uy.kohesive.injekt.api.addSingleton
 class CoverTiltTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val cover = object : EntryCover {}
     private lateinit var pager: PagerState
@@ -88,7 +88,7 @@ class CoverTiltTest {
         compose.mainClock.autoAdvance = false
     }
 
-    private fun capture(index: Int): PixelMap = compose.onNodeWithTag("cover-0-$index").captureToImage().pixels()
+    private fun capture(index: Int, saveAs: String? = null): PixelMap = compose.drawn("cover-0-$index", saveAs)
 
     private fun advance(millis: Long) {
         compose.mainClock.advanceTimeBy(millis)
@@ -97,10 +97,10 @@ class CoverTiltTest {
 
     @Test
     fun `pressing a cover tilts it, and letting go sets it flat again`() {
-        val flat = capture(0)
+        val flat = capture(0, saveAs = "cover-flat")
         compose.onNodeWithTag("cover-0-0").performTouchInput { down(Offset(width * 0.9f, height * 0.15f)) }
         advance(300)
-        val pressed = capture(0)
+        val pressed = capture(0, saveAs = "cover-tilted")
         val changed = PixelChecks.changedFraction(flat, pressed)
         println("Tilt: ${"%.1f".format(changed * 100)}% of the cover changed under the finger")
         assertTrue("The pressed cover should tilt (only ${changed * 100}% changed)", changed > 0.2f)
@@ -123,14 +123,17 @@ class CoverTiltTest {
         val node = compose.onNodeWithTag("cover-0-0")
         node.performTouchInput { down(center) }
         advance(250)
-        // Slide right, onto the next cover, a step at a time.
+        // Slide right and up, onto the next cover's top right (the middle of a cover barely tilts).
         node.performTouchInput {
-            repeat(12) { step -> moveTo(center + Offset(width * 1.1f * (step + 1) / 12f, 0f)) }
+            repeat(12) { step ->
+                val along = (step + 1) / 12f
+                moveTo(center + Offset(width * 1.35f * along, -height * 0.35f * along))
+            }
         }
         advance(400)
 
         val first = PixelChecks.changedFraction(flat0, capture(0))
-        val second = PixelChecks.changedFraction(flat1, capture(1))
+        val second = PixelChecks.changedFraction(flat1, capture(1, saveAs = "cover-slid-onto"))
         println("Slide: first cover ${"%.1f".format(first * 100)}% changed, second ${"%.1f".format(second * 100)}%")
         assertTrue("The cover the finger left should settle flat ($first)", first < 0.05f)
         assertTrue("The cover the finger slid onto should tilt ($second)", second > 0.2f)
