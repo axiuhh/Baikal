@@ -2,7 +2,23 @@
 
 All notable changes to Baikal are documented here.
 
-## [1.2.1] - Unreleased
+## [1.3.0] - 2026-11-29
+
+The first release with the screen-edge frost and the grid-wide cover tilt below. 1.2.0 builds have
+neither: if your library looks unchanged, check **Settings → About** says 1.3.0.
+
+### Verified
+- **Visual effects tested as they're drawn.** New rendering tests draw Frosted Ice and the cover tilt
+  for real, off-device, and touch them as a finger would. They check that a fresh install has every
+  effect on, that the frost covers the edges and leaves the middle clear (with and without the
+  Android 13 shader), and that touches pass through it. On the library's own grid inside the
+  category pager, they check that a pressed cover tilts and springs back, that a slide after a hold
+  carries the tilt to the next cover, and that tapping, long-press selection and category swipes
+  still work.
+
+### Changed
+- Builds of `main` now carry the app version in their name (`baikal-arm64-v8a-v1.3.0-main-…apk`,
+  "Baikal v1.3.0 (latest)"), and tagged releases are published, not left as drafts.
 
 ### Improved
 - **Frosted Ice freezes the screen over.** Ice crystals gather in the corners, frost creeps in from every border in branching fronds, and a white-to-cyan rime — grained like real frost on Android 13 and newer — thickens towards the corners. Icicles hang from the top bar and the navigation bar, and sheets are rimed along their top with crystals in their corners. The frost is only drawn: every touch passes through it.

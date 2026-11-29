@@ -67,7 +67,10 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "VERSION_TAG=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_ENV
           else
-            echo "VERSION_TAG=main-${GITHUB_SHA::7}" >> $GITHUB_ENV
+            # The app's own version too, so one main build is told from another at a glance.
+            version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+            echo "APP_VERSION=v${version}" >> $GITHUB_ENV
+            echo "VERSION_TAG=v${version}-main-${GITHUB_SHA::7}" >> $GITHUB_ENV
           fi
 
       - name: Sign APK
@@ -116,7 +119,7 @@ jobs:
             cat checksums.md
           } > notes.md
           gh release create latest baikal-*.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Baikal (latest)" --notes-file notes.md
+            --title "Baikal ${{ env.APP_VERSION }} (latest)" --notes-file notes.md
 
       - name: Create release
         if: env.VERSION_TAG != '' && startsWith(github.ref, 'refs/tags/')
@@ -126,7 +129,8 @@ jobs:
           name: Baikal ${{ env.VERSION_TAG }}
           body_path: checksums.md
           files: baikal-*.apk
-          draft: true
+          draft: false
           prerelease: false
+          make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

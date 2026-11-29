@@ -20,8 +20,8 @@ android {
         // Baikal: its own id, so it installs alongside the app it was forked from.
         applicationId = "app.baikal"
 
-        versionCode = 136
-        versionName = "1.2.1"
+        versionCode = 137
+        versionName = "1.3.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -98,6 +98,10 @@ android {
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
         }
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 
     packaging {
@@ -307,6 +311,13 @@ dependencies {
     implementation(libs.leakcanary.plumber)
 
     testImplementation(kotlinx.coroutines.test)
+
+    // Compose UI tests, run on the JVM (Robolectric, with real rendering): the visual effects
+    testImplementation(libs.bundles.ui.test)
+    testImplementation(platform(compose.bom))
+    testImplementation(compose.ui.test.junit4)
+    testRuntimeOnly(libs.junit.vintage)
+    debugImplementation(compose.ui.test.manifest)
 
     // mpv-android
     implementation(aniyomilibs.aniyomi.mpv)
