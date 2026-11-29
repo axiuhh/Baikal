@@ -33,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.entries.EntryCover
@@ -47,6 +48,8 @@ import uy.kohesive.injekt.api.addSingleton
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+// The app ships Conscrypt for Android, which can't load on the JVM; nothing here needs TLS.
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(sdk = [34], application = Application::class)
 class CoverTiltTest {
 
