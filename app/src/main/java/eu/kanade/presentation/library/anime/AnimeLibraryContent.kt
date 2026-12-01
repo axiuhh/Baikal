@@ -14,16 +14,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import eu.kanade.core.preference.PreferenceMutableState
+import eu.kanade.presentation.library.components.GamepadCategoryPaging
+import eu.kanade.presentation.library.components.LibraryPages
 import eu.kanade.presentation.library.components.LibraryTabs
+import eu.kanade.presentation.library.components.NerpaRefreshIndicator
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.presentation.core.components.material.PullRefresh
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -54,23 +63,29 @@ fun AnimeLibraryContent(
             end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
         ),
     ) {
-        val coercedCurrentPage = remember { currentPage().coerceAtMost(categories.lastIndex) }
-        val pagerState = rememberPagerState(coercedCurrentPage) { categories.size }
+        val wrapCategories by remember { Injekt.get<LibraryPreferences>().wrapCategories() }.collectAsState()
+        // Only for swiping: with a controller the categories end, so the d-pad and L1 and R1 stop at
+        // the first and last - and left from the first gets to the rail - rather than going round.
+        val byTouch = LocalInputModeManager.current.inputMode == InputMode.Touch
+        val pages = LibraryPages(categories.size, wrapCategories && byTouch)
+        val pagerState = rememberPagerState(remember { pages.startPage(currentPage()) }) { pages.pageCount }
+        // A controller's shoulder buttons turn the categories.
+        GamepadCategoryPaging(pagerState)
+        // Categories added or taken away, or wrapping turned on or off: still on the category it was.
+        LaunchedEffect(pages) {
+            val category = currentPage().coerceIn(0, (categories.size - 1).coerceAtLeast(0))
+            if (!pages.shows(pagerState.currentPage, category)) pagerState.scrollToPage(pages.startPage(category))
+        }
 
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
 
         if (showPageTabs && categories.size > 1) {
-            LaunchedEffect(categories) {
-                if (categories.size <= pagerState.currentPage) {
-                    pagerState.scrollToPage(categories.size - 1)
-                }
-            }
             LibraryTabs(
                 categories = categories,
-                pagerState = pagerState,
+                selectedIndex = pages.categoryOf(pagerState.currentPage),
                 getNumberOfItemsForCategory = getNumberOfAnimeForCategory,
-            ) { scope.launch { pagerState.animateScrollToPage(it) } }
+            ) { scope.launch { pagerState.animateScrollToPage(pages.pageFor(it, pagerState.currentPage)) } }
         }
 
         val notSelectionMode = selection.isEmpty()
@@ -95,6 +110,7 @@ fun AnimeLibraryContent(
                 }
             },
             enabled = notSelectionMode,
+            indicator = { NerpaRefreshIndicator(it, isRefreshing) },
         ) {
             AnimeLibraryPager(
                 state = pagerState,
@@ -103,9 +119,11 @@ fun AnimeLibraryContent(
                 selectedAnime = selection,
                 searchQuery = searchQuery,
                 onGlobalSearchClicked = onGlobalSearchClicked,
-                getDisplayMode = getDisplayMode,
+                getDisplayMode = remember(pages, getDisplayMode) { { getDisplayMode(pages.categoryOf(it)) } },
                 getColumnsForOrientation = getColumnsForOrientation,
-                getLibraryForPage = getAnimeLibraryForPage,
+                getLibraryForPage = remember(pages, getAnimeLibraryForPage) {
+                    { getAnimeLibraryForPage(pages.categoryOf(it)) }
+                },
                 onClickAnime = onClickAnime,
                 onLongClickAnime = onToggleRangeSelection,
                 onClickContinueWatching = onContinueWatchingClicked,
@@ -113,7 +131,7 @@ fun AnimeLibraryContent(
         }
 
         LaunchedEffect(pagerState.currentPage) {
-            onChangeCurrentPage(pagerState.currentPage)
+            onChangeCurrentPage(pages.categoryOf(pagerState.currentPage))
         }
     }
 }

@@ -17,10 +17,11 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "xyz.jmir.tachiyomi.mi"
+        // Baikal: its own id, so it installs alongside the app it was forked from.
+        applicationId = "app.baikal"
 
-        versionCode = 132
-        versionName = "0.18.2.1"
+        versionCode = 157
+        versionName = "1.0.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -96,6 +97,23 @@ android {
             isUniversalApk = true
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        }
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Render the visual-effects tests on the GPU path, as phones do (shaders, blur).
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            // Compose UI tests host their content in the test activity only debug builds declare.
+            if (it.name.contains("Release")) {
+                it.filter.excludeTestsMatching("eu.kanade.presentation.effects.*")
+                it.filter.excludeTestsMatching("eu.kanade.presentation.theme.CustomThemeEditorTest")
+                it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.continuing.ContinueTest")
+                it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.player.cast.CastingScreenTest")
+                it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.completed.CompletedTest")
+                it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.webview.WebViewScreenTest")
+            }
         }
     }
 
@@ -223,6 +241,9 @@ dependencies {
     // AndroidX libraries
     implementation(androidx.annotation)
     implementation(androidx.appcompat)
+    implementation(androidx.window)
+    implementation(androidx.mediarouter)
+    implementation(libs.play.services.cast.framework)
     implementation(androidx.biometricktx)
     implementation(androidx.constraintlayout)
     implementation(aniyomilibs.compose.constraintlayout)
@@ -267,9 +288,12 @@ dependencies {
     implementation(platform(libs.coil.bom))
     implementation(libs.bundles.coil)
     implementation(libs.subsamplingscaleimageview) {
-        exclude(module = "image-decoder")
+        exclude(group = "ca.mpreg", module = "imagedecoder")
     }
     implementation(libs.image.decoder)
+
+    // The WebGPU reader: dual-page spreads, page curl and bubble zoom
+    implementation(projects.webgpuviewer)
 
     // UI libraries
     implementation(libs.material)
@@ -303,6 +327,13 @@ dependencies {
     implementation(libs.leakcanary.plumber)
 
     testImplementation(kotlinx.coroutines.test)
+
+    // Compose UI tests, run on the JVM (Robolectric, with real rendering): the visual effects
+    testImplementation(libs.bundles.ui.test)
+    testImplementation(platform(compose.bom))
+    testImplementation(compose.ui.test.junit4)
+    testRuntimeOnly(libs.junit.vintage)
+    debugImplementation(compose.ui.test.manifest)
 
     // mpv-android
     implementation(aniyomilibs.aniyomi.mpv)

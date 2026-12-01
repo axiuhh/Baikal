@@ -260,7 +260,7 @@
     <string name="unseen">보지 않음</string>
     <string name="label_manga_extension_repos">만화 확장앱 저장소</string>
     <string name="label_anime_extension_repos">애니메이션 확장앱 저장소</string>
-    <string name="onboarding_storage_action_create_folder">기본 Aniyomi 폴더 생성</string>
+    <string name="onboarding_storage_action_create_folder">기본 Baikal 폴더 생성</string>
     <string name="download_speed_limit">다운로드 속도 제한</string>
     <string name="download_speed_limit_hint">속도 제한을 비활성화하려면 0으로 설정하세요.</string>
 </resources>

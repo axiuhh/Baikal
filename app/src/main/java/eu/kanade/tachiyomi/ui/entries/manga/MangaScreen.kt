@@ -43,12 +43,15 @@ import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.manga.isLocalOrStub
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
+import eu.kanade.tachiyomi.ui.entries.SeriesCrossLink
+import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.track.MangaTrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
@@ -61,12 +64,17 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.entries.anime.interactor.GetAnimeFavorites
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 class MangaScreen(
     private val mangaId: Long,
@@ -135,6 +143,24 @@ class MangaScreen(
                     screenModel.source,
                 )
             }.takeIf { isHttpSource },
+            // The same series on the other side: straight to it if it's in the library, otherwise
+            // a global search for it there.
+            onCrossTypeClicked = {
+                scope.launchIO {
+                    val title = successState.manga.title
+                    val inLibrary = SeriesCrossLink.bestMatch(title, Injekt.get<GetAnimeFavorites>().await()) {
+                        it.title
+                    }
+                    withUIContext {
+                        // In place of this series, not over it: however often it's pressed, back
+                        // leads straight to where the series was opened from.
+                        navigator.replace(
+                            inLibrary?.let { AnimeScreen(it.id) }
+                                ?: GlobalAnimeSearchScreen(SeriesCrossLink.searchQuery(title)),
+                        )
+                    }
+                }
+            },
             onWebViewLongClicked = {
                 copyMangaUrl(
                     context,

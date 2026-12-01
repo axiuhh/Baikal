@@ -1,7 +1,12 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -25,14 +30,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +60,17 @@ import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
 import tachiyomi.domain.entries.EntryCover as EntryCoverModel
+
+/** Library cover corners and spacing, from Settings > Appearance - see [LazyLibraryGrid]. */
+@Immutable
+data class LibraryLook(
+    val coverCorner: Dp = 4.dp,
+    val gridSpacing: Dp = 4.dp,
+    /** Covers tilt in 3D under a finger - Baikal visual effects. Library grids only. */
+    val coverTilt: Boolean = false,
+)
+
+val LocalLibraryLook = staticCompositionLocalOf { LibraryLook() }
 
 object CommonEntryItemDefaults {
     val GridHorizontalSpacer = 4.dp
@@ -93,6 +119,7 @@ fun EntryCompactGridItem(
                         .fillMaxWidth()
                         .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                     data = coverData,
+                    shape = RoundedCornerShape(LocalLibraryLook.current.coverCorner),
                 )
             },
             badgesStart = coverBadgeStart,
@@ -128,7 +155,12 @@ private fun BoxScope.CoverTextOverlay(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+            .clip(
+                RoundedCornerShape(
+                    bottomStart = LocalLibraryLook.current.coverCorner,
+                    bottomEnd = LocalLibraryLook.current.coverCorner,
+                ),
+            )
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
@@ -200,6 +232,7 @@ fun EntryComfortableGridItem(
                             .fillMaxWidth()
                             .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                         data = coverData,
+                        shape = RoundedCornerShape(LocalLibraryLook.current.coverCorner),
                     )
                 },
                 badgesStart = coverBadgeStart,
@@ -239,10 +272,13 @@ private fun EntryGridCover(
     badgesEnd: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (BoxScope.() -> Unit)? = null,
 ) {
+    val look = LocalLibraryLook.current
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(ItemCover.Book.ratio),
+            .aspectRatio(ItemCover.Book.ratio)
+            .coverTilt(LocalCoverTilt.current, look.coverCorner)
+            .coverPress(look.coverCorner),
     ) {
         cover()
         content?.invoke(this)
@@ -264,6 +300,40 @@ private fun EntryGridCover(
             )
         }
     }
+}
+
+/**
+ * The ripple of a press on the cover, clipped to the cover's shape - and, with a controller, focus:
+ * the focused cover lifts a little inside a ring of the theme's colour, plain to see from a sofa.
+ */
+@Composable
+private fun Modifier.coverPress(corner: Dp): Modifier {
+    val interactionSource = LocalCoverInteraction.current ?: return this
+    val focused by interactionSource.collectIsFocusedAsState()
+    val lift by animateFloatAsState(if (focused) 1.05f else 1f, label = "coverFocus")
+    val ring = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(corner)
+    return this
+        .graphicsLayer {
+            scaleX = lift
+            scaleY = lift
+        }
+        .drawWithContent {
+            drawContent()
+            if (focused) {
+                val width = 3.dp.toPx()
+                drawRoundRect(
+                    color = ring,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    cornerRadius = CornerRadius(corner.toPx()),
+                    style = Stroke(width),
+                )
+            }
+        }
+        .clip(shape)
+        // The theme's press feedback: Material's ripple.
+        .indication(interactionSource, LocalIndication.current)
 }
 
 @Composable
@@ -297,14 +367,22 @@ private fun GridItemSelectable(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    // Nothing here clips or paints over the cell: a cover that lifts and tilts rises out of it
+    // whole, and the press shows on the cover itself, in its own shape (see EntryGridCover).
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .selectedOutline(
+                isSelected = isSelected,
+                color = MaterialTheme.colorScheme.secondary,
+                corner = LocalLibraryLook.current.coverCorner + 4.dp,
+            )
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .selectedOutline(isSelected = isSelected, color = MaterialTheme.colorScheme.secondary)
             .padding(4.dp),
     ) {
         val contentColor = if (isSelected) {
@@ -312,11 +390,17 @@ private fun GridItemSelectable(
         } else {
             LocalContentColor.current
         }
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
+        CompositionLocalProvider(
+            LocalContentColor provides contentColor,
+            LocalCoverInteraction provides interactionSource,
+        ) {
             content()
         }
     }
 }
+
+/** The press on a grid item, shown by its cover. */
+private val LocalCoverInteraction = staticCompositionLocalOf<MutableInteractionSource?> { null }
 
 /**
  * @see GridItemSelectable
@@ -324,7 +408,8 @@ private fun GridItemSelectable(
 private fun Modifier.selectedOutline(
     isSelected: Boolean,
     color: Color,
-) = drawBehind { if (isSelected) drawRect(color = color) }
+    corner: Dp,
+) = drawBehind { if (isSelected) drawRoundRect(color = color, cornerRadius = CornerRadius(corner.toPx())) }
 
 /**
  * Layout of list item.

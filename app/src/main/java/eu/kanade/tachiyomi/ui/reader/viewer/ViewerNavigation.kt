@@ -7,10 +7,16 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.lang.invert
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 
 abstract class ViewerNavigation {
 
     sealed class NavigationRegion(val nameRes: StringResource, val color: Int) {
+        /** A tap does nothing here - for a layout that leaves the page to other gestures. */
+        data object NONE : NavigationRegion(
+            AYMR.strings.nav_zone_none,
+            Color.argb(0x66, 0x80, 0x80, 0x80),
+        )
         data object MENU : NavigationRegion(
             MR.strings.action_menu,
             Color.argb(0xCC, 0x95, 0x81, 0x8D),

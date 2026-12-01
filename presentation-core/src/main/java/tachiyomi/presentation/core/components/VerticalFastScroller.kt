@@ -33,6 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
@@ -179,7 +183,7 @@ fun VerticalFastScroller(
                     .padding(end = endContentPadding)
                     .width(ThumbThickness)
                     .alpha(alpha.value)
-                    .background(color = thumbColor, shape = ThumbShape),
+                    .slimThumb(thumbColor, isThumbDragged),
             )
         }.map { it.measure(scrollerConstraints) }
         val scrollerWidth = scrollerPlaceable.fastMaxBy { it.width }?.width ?: 0
@@ -365,7 +369,7 @@ fun VerticalGridFastScroller(
                     .padding(end = endContentPadding)
                     .width(ThumbThickness)
                     .alpha(alpha.value)
-                    .background(color = thumbColor, shape = ThumbShape),
+                    .slimThumb(thumbColor, isThumbDragged),
             )
         }.map { it.measure(scrollerConstraints) }
         val scrollerWidth = scrollerPlaceable.fastMaxBy { it.width }?.width ?: 0
@@ -437,9 +441,28 @@ object Scroller {
     const val STICKY_HEADER_KEY_PREFIX = "sticky:"
 }
 
-private val ThumbLength = 48.dp
+private val ThumbLength = 44.dp
+
+/** How wide the thumb is to grab: wider than it's drawn. */
 private val ThumbThickness = 12.dp
-private val ThumbShape = RoundedCornerShape(ThumbThickness / 2)
+
+/** How wide it's drawn: a slim sliver, a little wider while it's dragged. */
+private val ThumbDrawn = 4.dp
+private val ThumbDrawnDragged = 6.dp
+
+/**
+ * The thumb as drawn: a slim, softly coloured sliver at the edge of its grab area - sleek, out of
+ * the way - widening a touch while it's held.
+ */
+private fun Modifier.slimThumb(color: Color, dragged: Boolean): Modifier = drawBehind {
+    val width = (if (dragged) ThumbDrawnDragged else ThumbDrawn).toPx()
+    drawRoundRect(
+        color = color.copy(alpha = color.alpha * if (dragged) 0.95f else 0.7f),
+        topLeft = Offset(size.width - width, 0f),
+        size = Size(width, size.height),
+        cornerRadius = CornerRadius(width / 2),
+    )
+}
 private val FadeOutAnimationSpec = tween<Float>(
     durationMillis = ViewConfiguration.getScrollBarFadeDuration(),
     delayMillis = 2000,

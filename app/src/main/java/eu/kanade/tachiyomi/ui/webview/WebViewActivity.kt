@@ -25,6 +25,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.injectLazy
 
 class WebViewActivity : BaseActivity() {
@@ -86,6 +87,20 @@ class WebViewActivity : BaseActivity() {
                 onShare = this::shareWebpage,
                 onOpenInBrowser = this::openInBrowser,
                 onClearCookies = this::clearCookies,
+                // Its renderer died: once, the page again from scratch; again, back out with a word.
+                // Not from inside the WebView's own callback, though: after it, on the next turn.
+                onRendererGone = {
+                    window.decorView.post {
+                        if (isFinishing || isDestroyed) return@post
+                        if (intent.getBooleanExtra(RESTARTED_KEY, false)) {
+                            toast(AYMR.strings.webview_crashed, Toast.LENGTH_LONG)
+                            finish()
+                        } else {
+                            intent.putExtra(RESTARTED_KEY, true)
+                            recreate()
+                        }
+                    }
+                },
             )
         }
     }
@@ -127,6 +142,7 @@ class WebViewActivity : BaseActivity() {
     }
 
     companion object {
+        private const val RESTARTED_KEY = "restarted_after_renderer_gone"
         private const val URL_KEY = "url_key"
         private const val SOURCE_KEY = "source_key"
         private const val TITLE_KEY = "title_key"

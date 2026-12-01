@@ -315,4 +315,8 @@ private fun ColumnScope.DisplayPage(
         label = stringResource(MR.strings.action_display_show_number_of_items),
         pref = screenModel.libraryPreferences.categoryNumberOfItems(),
     )
+    CheckboxItem(
+        label = stringResource(AYMR.strings.action_display_wrap_categories),
+        pref = screenModel.libraryPreferences.wrapCategories(),
+    )
 }

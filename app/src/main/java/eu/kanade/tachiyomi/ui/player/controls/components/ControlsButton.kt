@@ -17,9 +17,11 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +80,8 @@ fun ControlsButton(
                 interactionSource,
                 ripple(),
             )
+            // A controller getting around the controls: the one focused is ringed.
+            .controllerFocusRing(interactionSource)
             .padding(
                 vertical = MaterialTheme.padding.medium,
                 horizontal = horizontalSpacing,
@@ -119,6 +124,8 @@ fun ControlsButton(
                 interactionSource,
                 ripple(),
             )
+            // A controller getting around the controls: the one focused is ringed.
+            .controllerFocusRing(interactionSource)
             .padding(MaterialTheme.padding.medium),
     ) {
         Text(
@@ -168,4 +175,11 @@ private fun PreviewControlsButton() {
         Icons.Default.CatchingPokemon,
         onClick = {},
     )
+}
+
+/** A ring round a player button while it has a controller's focus, plain to see over video. */
+@Composable
+private fun Modifier.controllerFocusRing(interactionSource: MutableInteractionSource): Modifier {
+    val focused by interactionSource.collectIsFocusedAsState()
+    return if (focused) border(2.dp, Color.White, CircleShape) else this
 }

@@ -5,6 +5,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 
 enum class AppTheme(val titleRes: StringResource?) {
+    /** Baikal's own: the frozen lake. */
+    ICE(AYMR.strings.theme_ice),
     DEFAULT(MR.strings.label_default),
     MONET(MR.strings.theme_monet),
     CLOUDFLARE(AYMR.strings.theme_cloudflare),
@@ -24,6 +26,9 @@ enum class AppTheme(val titleRes: StringResource?) {
     YINYANG(MR.strings.theme_yinyang),
     YOTSUBA(MR.strings.theme_yotsuba),
     MONOCHROME(MR.strings.theme_monochrome),
+
+    /** One someone made - which one is UiPreferences.customThemeId. Listed with their themes, not here. */
+    CUSTOM(null),
 
     // Deprecated
     DARK_BLUE(null),

@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -37,7 +38,9 @@ import androidx.core.transition.doOnEnd
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.elevation.SurfaceColors
 import com.google.android.material.transition.platform.MaterialContainerTransform
@@ -45,7 +48,9 @@ import com.hippo.unifile.UniFile
 import dev.chrisbanes.insetter.applyInsetter
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.reader.DisplayRefreshHost
+import eu.kanade.presentation.reader.FirstReadingModeDialog
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.PageIndicatorText
 import eu.kanade.presentation.reader.ReaderContentOverlay
@@ -55,7 +60,6 @@ import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.common.Constants
-import eu.kanade.tachiyomi.data.coil.TachiyomiImageDecoder
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.databinding.ReaderActivityBinding
@@ -73,13 +77,18 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
+import eu.kanade.tachiyomi.util.system.GamepadKeys
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import eu.kanade.tachiyomi.util.system.isNightMode
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -96,6 +105,7 @@ import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -104,6 +114,8 @@ import java.io.ByteArrayOutputStream
 class ReaderActivity : BaseActivity() {
 
     companion object {
+        /** How long a chapter may take to load before the reader shows a spinner for it. */
+        private const val LOADING_INDICATOR_DELAY_MS = 400L
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
                 putExtra("manga", mangaId)
@@ -138,6 +150,17 @@ class ReaderActivity : BaseActivity() {
 
     var isScrollingThroughPages = false
         private set
+
+    /**
+     * The manifest has the reader handle screen size changes itself - a fold or an unfold, or a
+     * rotation - so the WebGPU reader keeps its decoded pages and just lays them out again. The
+     * classic viewers weren't built to resize in place, so for them the reader is recreated as
+     * it always was.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (viewModel.state.value.viewer !is WebGpuViewer) recreate()
+    }
 
     /**
      * Called when the activity is created. Initializes the presenter and configuration.
@@ -188,6 +211,7 @@ class ReaderActivity : BaseActivity() {
 
         config = ReaderConfig()
         initializeMenu()
+        showCoverOnCoverScreenWhileReading()
 
         // Finish when incognito mode is disabled
         preferences.incognitoMode().changes()
@@ -242,6 +266,29 @@ class ReaderActivity : BaseActivity() {
                 }
             }
             .launchIn(lifecycleScope)
+    }
+
+    /**
+     * On a foldable read unfolded, the series' cover on the cover screen - Settings > Reader - while
+     * the reader's in front, for whatever's being read.
+     */
+    private fun showCoverOnCoverScreenWhileReading() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                combine(
+                    readerPreferences.coverOnCoverScreen().changes(),
+                    viewModel.state.map { it.manga }.distinctUntilChanged { a, b -> a?.id == b?.id },
+                ) { on, manga -> manga.takeIf { on } }
+                    .collectLatest { manga ->
+                        if (manga == null) return@collectLatest
+                        showCoverOnCoverScreen(
+                            this@ReaderActivity,
+                            manga,
+                            readerPreferences.coverScreenBrightness().changes().map { it / 100f },
+                        )
+                    }
+            }
+        }
     }
 
     /**
@@ -320,8 +367,10 @@ class ReaderActivity : BaseActivity() {
      * Dispatches a key event. If the viewer doesn't handle it, call the default implementation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val handled = viewModel.state.value.viewer?.handleKeyEvent(event) ?: false
-        return handled || super.dispatchKeyEvent(event)
+        // A controller's buttons as the reader's own keys: pages, chapters, the menu.
+        val key = GamepadKeys.forReader(event)
+        val handled = viewModel.state.value.viewer?.handleKeyEvent(key) ?: false
+        return handled || super.dispatchKeyEvent(key)
     }
 
     /**
@@ -428,6 +477,14 @@ class ReaderActivity : BaseActivity() {
                     menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
                 },
                 onClickSettings = viewModel::openSettingsDialog,
+                onClickShiftSpread = (state.viewer as? WebGpuViewer)?.takeIf { it.isDualPageMode() }?.let { viewer ->
+                    {
+                        val shifted = viewer.toggleSpreadShift()
+                        menuToggleToast?.cancel()
+                        menuToggleToast =
+                            toast(if (shifted) AYMR.strings.spread_shifted else AYMR.strings.spread_unshifted)
+                    }
+                },
             )
 
             if (flashOnPageChange) {
@@ -459,6 +516,14 @@ class ReaderActivity : BaseActivity() {
                         onShowMenus = { setMenuVisibility(true) },
                         onHideMenus = { setMenuVisibility(false) },
                         screenModel = settingsScreenModel,
+                    )
+                }
+                is ReaderViewModel.Dialog.FirstReadingMode -> {
+                    FirstReadingModeDialog(
+                        onDismissRequest = onDismissRequest,
+                        initial = ReadingMode.fromPreference(viewModel.getMangaReadingMode()),
+                        onApply = viewModel::saveFirstReadingMode,
+                        onStopAsking = viewModel::stopAskingReadingMode,
                     )
                 }
                 is ReaderViewModel.Dialog.ReadingModeSelect -> {
@@ -556,7 +621,12 @@ class ReaderActivity : BaseActivity() {
             showReadingModeToast(viewModel.getMangaReadingMode())
         }
 
-        loadingIndicator = ReaderProgressIndicator(this)
+        // Shown only if the chapter is still loading after a moment: a quick load - a downloaded
+        // chapter, or one already in memory - opens without a spinner flashing up first.
+        loadingIndicator = ReaderProgressIndicator(this).also { indicator ->
+            indicator.hide()
+            indicator.postDelayed({ indicator.show() }, LOADING_INDICATOR_DELAY_MS)
+        }
         binding.readerContainer.addView(loadingIndicator)
 
         startPostponedEnterTransition()
@@ -904,7 +974,6 @@ class ReaderActivity : BaseActivity() {
                 }
                 val data = outputStream.toByteArray()
                 SubsamplingScaleImageView.setDisplayProfile(data)
-                TachiyomiImageDecoder.displayProfile = data
             }
         }
 

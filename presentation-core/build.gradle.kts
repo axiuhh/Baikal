@@ -41,6 +41,8 @@ dependencies {
     debugImplementation(compose.ui.tooling)
     implementation(compose.ui.tooling.preview)
     implementation(compose.ui.util)
+    // Frosted Ice: blur of what scrolls behind bars
+    api(libs.haze)
 
     implementation(androidx.paging.runtime)
     implementation(androidx.paging.compose)

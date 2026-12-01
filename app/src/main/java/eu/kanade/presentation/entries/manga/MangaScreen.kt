@@ -35,9 +35,12 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +58,10 @@ import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
+import eu.kanade.presentation.entries.components.JumpToBottomButton
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.entries.components.downIntoEntries
+import eu.kanade.presentation.entries.components.rememberJumpToBottom
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
@@ -69,6 +75,7 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferen
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import kotlinx.coroutines.launch
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.missingChaptersCount
@@ -99,6 +106,7 @@ fun MangaScreen(
     onAddToLibraryClicked: () -> Unit,
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
+    onCrossTypeClicked: () -> Unit,
     onTrackingClicked: () -> Unit,
 
     // For tags menu
@@ -158,6 +166,7 @@ fun MangaScreen(
             onAddToLibraryClicked = onAddToLibraryClicked,
             onWebViewClicked = onWebViewClicked,
             onWebViewLongClicked = onWebViewLongClicked,
+            onCrossTypeClicked = onCrossTypeClicked,
             onTrackingClicked = onTrackingClicked,
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -194,6 +203,7 @@ fun MangaScreen(
             onAddToLibraryClicked = onAddToLibraryClicked,
             onWebViewClicked = onWebViewClicked,
             onWebViewLongClicked = onWebViewLongClicked,
+            onCrossTypeClicked = onCrossTypeClicked,
             onTrackingClicked = onTrackingClicked,
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -233,6 +243,7 @@ private fun MangaScreenSmallImpl(
     onAddToLibraryClicked: () -> Unit,
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
+    onCrossTypeClicked: () -> Unit,
     onTrackingClicked: () -> Unit,
 
     // For tags menu
@@ -270,6 +281,13 @@ private fun MangaScreenSmallImpl(
     onInvertSelection: () -> Unit,
 ) {
     val chapterListState = rememberLazyListState()
+    // For a controller: down from Start / Resume goes to the first chapter.
+    val firstEntry = remember { FocusRequester() }
+    val lastEntry = remember { FocusRequester() }
+    val jumpToBottom = rememberJumpToBottom(
+        scrollToEnd = { chapterListState.scrollToItem(chapterListState.layoutInfo.totalItemsCount - 1) },
+        landOn = lastEntry,
+    )
 
     val (chapters, listItem, isAnySelected) = remember(state) {
         Triple(
@@ -363,6 +381,15 @@ private fun MangaScreenSmallImpl(
                     icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
                     onClick = onContinueReading,
                     expanded = chapterListState.shouldExpandFAB(),
+                    modifier = Modifier.downIntoEntries(
+                        firstEntryIndex = {
+                            (chapterListState.layoutInfo.totalItemsCount - listItem.size).takeIf {
+                                listItem.isNotEmpty()
+                            }
+                        },
+                        scrollTo = { chapterListState.animateScrollToItem(it) },
+                        firstEntry = firstEntry,
+                    ),
                 )
             }
         },
@@ -417,6 +444,7 @@ private fun MangaScreenSmallImpl(
                             onAddToLibraryClicked = onAddToLibraryClicked,
                             onWebViewClicked = onWebViewClicked,
                             onWebViewLongClicked = onWebViewLongClicked,
+                            onCrossTypeClicked = onCrossTypeClicked,
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
@@ -449,6 +477,9 @@ private fun MangaScreenSmallImpl(
                             missingItemsCount = missingChaptersCount,
                             onClick = onFilterClicked,
                             isManga = true,
+                            trailing = {
+                                JumpToBottomButton(onClick = jumpToBottom)
+                            },
                         )
                     }
 
@@ -462,6 +493,8 @@ private fun MangaScreenSmallImpl(
                         onDownloadChapter = onDownloadChapter,
                         onChapterSelected = onChapterSelected,
                         onChapterSwipe = onChapterSwipe,
+                        firstEntry = firstEntry,
+                        lastEntry = lastEntry,
                     )
                 }
             }
@@ -482,6 +515,7 @@ fun MangaScreenLargeImpl(
     onAddToLibraryClicked: () -> Unit,
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
+    onCrossTypeClicked: () -> Unit,
     onTrackingClicked: () -> Unit,
 
     // For tags menu
@@ -533,6 +567,13 @@ fun MangaScreenLargeImpl(
     var topBarHeight by remember { mutableIntStateOf(0) }
 
     val chapterListState = rememberLazyListState()
+    // For a controller: down from Start / Resume goes to the first chapter.
+    val firstEntry = remember { FocusRequester() }
+    val lastEntry = remember { FocusRequester() }
+    val jumpToBottom = rememberJumpToBottom(
+        scrollToEnd = { chapterListState.scrollToItem(chapterListState.layoutInfo.totalItemsCount - 1) },
+        landOn = lastEntry,
+    )
 
     BackHandler(onBack = {
         if (isAnySelected) {
@@ -612,6 +653,15 @@ fun MangaScreenLargeImpl(
                     icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
                     onClick = onContinueReading,
                     expanded = chapterListState.shouldExpandFAB(),
+                    modifier = Modifier.downIntoEntries(
+                        firstEntryIndex = {
+                            (chapterListState.layoutInfo.totalItemsCount - listItem.size).takeIf {
+                                listItem.isNotEmpty()
+                            }
+                        },
+                        scrollTo = { chapterListState.animateScrollToItem(it) },
+                        firstEntry = firstEntry,
+                    ),
                 )
             }
         },
@@ -654,6 +704,7 @@ fun MangaScreenLargeImpl(
                             onAddToLibraryClicked = onAddToLibraryClicked,
                             onWebViewClicked = onWebViewClicked,
                             onWebViewLongClicked = onWebViewLongClicked,
+                            onCrossTypeClicked = onCrossTypeClicked,
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
@@ -693,6 +744,9 @@ fun MangaScreenLargeImpl(
                                     missingItemsCount = missingChaptersCount,
                                     onClick = onFilterButtonClicked,
                                     isManga = true,
+                                    trailing = {
+                                        JumpToBottomButton(onClick = jumpToBottom)
+                                    },
                                 )
                             }
 
@@ -706,6 +760,8 @@ fun MangaScreenLargeImpl(
                                 onDownloadChapter = onDownloadChapter,
                                 onChapterSelected = onChapterSelected,
                                 onChapterSwipe = onChapterSwipe,
+                                firstEntry = firstEntry,
+                                lastEntry = lastEntry,
                             )
                         }
                     }
@@ -768,7 +824,12 @@ private fun LazyListScope.sharedChapterItems(
     onDownloadChapter: ((List<ChapterList.Item>, ChapterDownloadAction) -> Unit)?,
     onChapterSelected: (ChapterList.Item, Boolean, Boolean, Boolean) -> Unit,
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
+    firstEntry: FocusRequester? = null,
+    lastEntry: FocusRequester? = null,
 ) {
+    // The first chapter, for a controller to land on - and the last, for "Jump to bottom".
+    val firstChapter = chapters.firstOrNull { it is ChapterList.Item }
+    val lastChapter = chapters.lastOrNull { it is ChapterList.Item }
     items(
         items = chapters,
         key = { item ->
@@ -787,6 +848,25 @@ private fun LazyListScope.sharedChapterItems(
             }
             is ChapterList.Item -> {
                 MangaChapterListItem(
+                    modifier = Modifier
+                        .then(
+                            if (firstEntry != null &&
+                                item === firstChapter
+                            ) {
+                                Modifier.focusRequester(firstEntry)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(
+                            if (lastEntry != null &&
+                                item === lastChapter
+                            ) {
+                                Modifier.focusRequester(lastEntry)
+                            } else {
+                                Modifier
+                            },
+                        ),
                     title = if (manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER) {
                         stringResource(
                             MR.strings.display_mode_chapter,

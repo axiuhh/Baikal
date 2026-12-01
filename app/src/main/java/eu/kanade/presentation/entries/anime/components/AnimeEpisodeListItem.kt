@@ -30,6 +30,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.entries.components.LocalEntryRowFocus
+import eu.kanade.presentation.entries.components.downloadInRow
+import eu.kanade.presentation.entries.components.rememberEntryRowFocus
+import eu.kanade.presentation.entries.components.rightToDownload
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import me.saket.swipe.SwipeableActionsBox
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -112,97 +117,101 @@ fun AnimeEpisodeListItem(
         swipeThreshold = swipeActionThreshold,
         backgroundUntilSwipeThreshold = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
+        val rowFocus = rememberEntryRowFocus()
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .selectedBackground(selected)
+                .rightToDownload(rowFocus)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
                 .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
         ) {
-            if (previewUrl.isNullOrBlank() && summary.isNullOrBlank()) {
-                SimpleEpisodeListItemImpl(
-                    title = title,
-                    date = date,
-                    watchProgress = watchProgress,
-                    fillermark = fillermark,
-                    scanlator = scanlator,
-                    seen = seen,
-                    bookmark = bookmark,
-                    downloadIndicatorEnabled = downloadIndicatorEnabled,
-                    downloadStateProvider = downloadStateProvider,
-                    downloadProgressProvider = downloadProgressProvider,
-                    onDownloadClick = onDownloadClick,
-                )
-                return@Row
-            }
-
-            Column {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    EpisodeThumbnail(previewUrl = previewUrl)
-
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            val titleLines = if (previewUrl == null) 1 else 2
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 14.sp),
-                                modifier = Modifier.weight(1f),
-                                maxLines = titleLines,
-                                minLines = titleLines,
-                                overflow = TextOverflow.Ellipsis,
-                                color = LocalContentColor.current.copy(alpha = if (seen) DISABLED_ALPHA else 1f),
-                            )
-
-                            if (previewUrl == null) {
-                                BookmarkDownloadIcons(
-                                    bookmark = bookmark,
-                                    downloadIndicatorEnabled = downloadIndicatorEnabled,
-                                    downloadStateProvider = downloadStateProvider,
-                                    downloadProgressProvider = downloadProgressProvider,
-                                    onDownloadClick = onDownloadClick,
-                                )
-                            }
-                        }
-
-                        EpisodeSummary(
-                            seen = seen,
-                            isAnyEpisodeSelected = isAnyEpisodeSelected,
-                            summary = summary,
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    EpisodeInformation(
-                        seen = seen,
+            CompositionLocalProvider(LocalEntryRowFocus provides rowFocus) {
+                if (previewUrl.isNullOrBlank() && summary.isNullOrBlank()) {
+                    SimpleEpisodeListItemImpl(
+                        title = title,
                         date = date,
                         watchProgress = watchProgress,
                         fillermark = fillermark,
                         scanlator = scanlator,
+                        seen = seen,
+                        bookmark = bookmark,
+                        downloadIndicatorEnabled = downloadIndicatorEnabled,
+                        downloadStateProvider = downloadStateProvider,
+                        downloadProgressProvider = downloadProgressProvider,
+                        onDownloadClick = onDownloadClick,
                     )
+                    return@CompositionLocalProvider
+                }
 
-                    if (previewUrl != null) {
-                        BookmarkDownloadIcons(
-                            bookmark = bookmark,
-                            downloadIndicatorEnabled = downloadIndicatorEnabled,
-                            downloadStateProvider = downloadStateProvider,
-                            downloadProgressProvider = downloadProgressProvider,
-                            onDownloadClick = onDownloadClick,
+                Column {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        EpisodeThumbnail(previewUrl = previewUrl)
+
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                val titleLines = if (previewUrl == null) 1 else 2
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 14.sp),
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = titleLines,
+                                    minLines = titleLines,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = LocalContentColor.current.copy(alpha = if (seen) DISABLED_ALPHA else 1f),
+                                )
+
+                                if (previewUrl == null) {
+                                    BookmarkDownloadIcons(
+                                        bookmark = bookmark,
+                                        downloadIndicatorEnabled = downloadIndicatorEnabled,
+                                        downloadStateProvider = downloadStateProvider,
+                                        downloadProgressProvider = downloadProgressProvider,
+                                        onDownloadClick = onDownloadClick,
+                                    )
+                                }
+                            }
+
+                            EpisodeSummary(
+                                seen = seen,
+                                isAnyEpisodeSelected = isAnyEpisodeSelected,
+                                summary = summary,
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        EpisodeInformation(
+                            seen = seen,
+                            date = date,
+                            watchProgress = watchProgress,
+                            fillermark = fillermark,
+                            scanlator = scanlator,
                         )
+
+                        if (previewUrl != null) {
+                            BookmarkDownloadIcons(
+                                bookmark = bookmark,
+                                downloadIndicatorEnabled = downloadIndicatorEnabled,
+                                downloadStateProvider = downloadStateProvider,
+                                downloadProgressProvider = downloadProgressProvider,
+                                onDownloadClick = onDownloadClick,
+                            )
+                        }
                     }
                 }
             }
@@ -483,7 +492,8 @@ private fun BookmarkDownloadIcons(
         EpisodeDownloadIndicator(
             enabled = downloadIndicatorEnabled,
             modifier = Modifier
-                .padding(start = 4.dp),
+                .padding(start = 4.dp)
+                .downloadInRow(LocalEntryRowFocus.current),
             downloadStateProvider = downloadStateProvider,
             downloadProgressProvider = downloadProgressProvider,
             onClick = { onDownloadClick?.invoke(it) },

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VideoSettings
@@ -42,6 +43,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
+import eu.kanade.presentation.more.settings.screen.controller.SettingsControllerScreen
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
@@ -201,6 +203,12 @@ object SettingsMainScreen : Screen() {
             screen = PlayerSettingsScreen(mainSettings = true),
         ),
         Item(
+            titleRes = AYMR.strings.pref_category_controller,
+            subtitleRes = AYMR.strings.pref_controller_summary,
+            icon = Icons.Outlined.SportsEsports,
+            screen = SettingsControllerScreen,
+        ),
+        Item(
             titleRes = MR.strings.pref_category_downloads,
             subtitleRes = MR.strings.pref_downloads_summary,
             icon = Icons.Outlined.GetApp,
@@ -238,11 +246,8 @@ object SettingsMainScreen : Screen() {
         ),
         Item(
             titleRes = MR.strings.pref_category_about,
-            formatSubtitle = {
-                "${stringResource(MR.strings.app_name)} ${AboutScreen.getVersionName(
-                    withBuildDate = false,
-                )}"
-            },
+            // Already names the app: "Baikal stable v1.4.0".
+            formatSubtitle = { AboutScreen.getVersionName(withBuildDate = false) },
             icon = Icons.Outlined.Info,
             screen = AboutScreen,
         ),

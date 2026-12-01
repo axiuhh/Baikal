@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,23 +40,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import cafe.adriel.voyager.navigator.LocalNavigator
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.more.settings.screen.appearance.CustomThemeScreen
 import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.fullType
+import uy.kohesive.injekt.api.get
 
 @Composable
 internal fun AppThemePreferenceWidget(
@@ -84,6 +92,11 @@ private fun AppThemesList(
         AppTheme.entries
             .filterNot { it.titleRes == null || (it == AppTheme.MONET && !DeviceUtil.isDynamicColorAvailable) }
     }
+    // Baikal: themes people made, after the premade ones, and a tile to make another.
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val customThemes by uiPreferences.customThemes().collectAsState()
+    val customThemeId by uiPreferences.customThemeId().collectAsState()
+    val navigator = LocalNavigator.current
     LazyRow(
         contentPadding = PaddingValues(horizontal = PrefsHorizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
@@ -124,6 +137,96 @@ private fun AppThemesList(
                 )
             }
         }
+        items(
+            items = customThemes,
+            key = { "custom-${it.id}" },
+        ) { customTheme ->
+            Column(
+                modifier = Modifier
+                    .width(114.dp)
+                    .padding(top = 8.dp),
+            ) {
+                TachiyomiTheme(
+                    appTheme = AppTheme.CUSTOM,
+                    amoled = amoled,
+                    customTheme = customTheme,
+                ) {
+                    AppThemePreviewItem(
+                        selected = currentTheme == AppTheme.CUSTOM && customThemeId == customTheme.id,
+                        onClick = {
+                            uiPreferences.customThemeId().set(customTheme.id)
+                            onItemClick(AppTheme.CUSTOM)
+                            (context as? Activity)?.let { ActivityCompat.recreate(it) }
+                        },
+                        // Held: change it.
+                        onLongClick = navigator?.let { { it.push(CustomThemeScreen(customTheme.id)) } },
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = customTheme.name,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .secondaryItemAlpha(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    minLines = 2,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (navigator != null) {
+            item(key = "custom-new") {
+                Column(
+                    modifier = Modifier
+                        .width(114.dp)
+                        .padding(top = 8.dp),
+                ) {
+                    NewThemeTile(onClick = { navigator.push(CustomThemeScreen()) })
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = stringResource(AYMR.strings.custom_theme_new),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .secondaryItemAlpha(),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        minLines = 2,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Make a theme of your own. */
+@Composable
+private fun NewThemeTile(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(9f / 16f)
+            .border(
+                width = 2.dp,
+                color = DividerDefaults.color,
+                shape = RoundedCornerShape(17.dp),
+            )
+            .clip(RoundedCornerShape(17.dp))
+            .clickable(onClick = onClick)
+            .testTag("custom_theme_new"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Palette,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(36.dp),
+        )
     }
 }
 
@@ -131,6 +234,7 @@ private fun AppThemesList(
 fun AppThemePreviewItem(
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -148,7 +252,7 @@ fun AppThemePreviewItem(
             .padding(4.dp)
             .clip(RoundedCornerShape(13.dp))
             .background(MaterialTheme.colorScheme.background)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         // App Bar
         Row(

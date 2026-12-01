@@ -1,15 +1,19 @@
 package tachiyomi.presentation.core.components.material
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
 
 /**
@@ -17,6 +21,7 @@ import androidx.compose.ui.unit.dp
  * @param onRefresh Lambda which is invoked when a swipe to refresh gesture is completed.
  * @param enabled Whether the the layout should react to swipe gestures or not.
  * @param indicatorPadding Content padding for the indicator, to inset the indicator in if required.
+ * @param indicator What shows as it's pulled and while refreshing, in place of the usual circle.
  * @param content The content containing a vertically scrollable composable.
  */
 @Composable
@@ -26,28 +31,36 @@ fun PullRefresh(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     indicatorPadding: PaddingValues = PaddingValues(0.dp),
+    indicator: (@Composable BoxScope.(PullToRefreshState) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val state = rememberPullToRefreshState()
+    // Only a finger pulls: a controller's d-pad scrolls focus into view, and at the top of the list
+    // that scroll would otherwise pull the refresh down.
+    val byTouch = LocalInputModeManager.current.inputMode == InputMode.Touch
     Box(
         modifier = modifier
             .pullToRefresh(
                 isRefreshing = refreshing,
                 state = state,
-                enabled = enabled,
+                enabled = enabled && byTouch,
                 onRefresh = onRefresh,
             ),
     ) {
         content()
 
-        PullToRefreshDefaults.Indicator(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(indicatorPadding),
-            isRefreshing = refreshing,
-            state = state,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (indicator != null) {
+            Box(Modifier.align(Alignment.TopCenter).padding(indicatorPadding)) { indicator(state) }
+        } else {
+            PullToRefreshDefaults.Indicator(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(indicatorPadding),
+                isRefreshing = refreshing,
+                state = state,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

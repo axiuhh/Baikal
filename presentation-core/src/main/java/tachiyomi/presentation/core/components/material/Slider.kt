@@ -9,6 +9,14 @@ import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import kotlin.math.roundToInt
 
 @Composable
@@ -36,7 +44,7 @@ fun Slider(
     Slider(
         value = value.toFloat(),
         onValueChange = { onValueChange(it.roundToInt()) },
-        modifier = modifier,
+        modifier = modifier.upDownMovesOn(),
         enabled = enabled,
         valueRange = with(valueRange) { first.toFloat()..last.toFloat() },
         steps = steps,
@@ -46,4 +54,21 @@ fun Slider(
         thumb = thumb,
         track = track,
     )
+}
+
+/**
+ * For a slider, with a controller or keyboard: left and right still change it, but up and down move
+ * on to what's above and below, rather than also changing it - without this, focus stops on it.
+ */
+fun Modifier.upDownMovesOn(): Modifier = composed {
+    val focusManager = LocalFocusManager.current
+    onPreviewKeyEvent { event ->
+        val direction = when (event.key) {
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            else -> return@onPreviewKeyEvent false
+        }
+        if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+        true
+    }
 }

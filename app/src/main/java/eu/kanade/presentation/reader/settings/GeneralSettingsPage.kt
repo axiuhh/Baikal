@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
@@ -75,6 +76,25 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
         label = stringResource(MR.strings.pref_keep_screen_on),
         pref = screenModel.preferences.keepScreenOn(),
     )
+
+    // Foldables: the cover of what's being read, on the outside screen while it's read unfolded.
+    CheckboxItem(
+        label = stringResource(AYMR.strings.pref_cover_on_cover_screen),
+        pref = screenModel.preferences.coverOnCoverScreen(),
+    )
+    val coverOnCoverScreen by screenModel.preferences.coverOnCoverScreen().collectAsState()
+    if (coverOnCoverScreen) {
+        val brightness by screenModel.preferences.coverScreenBrightness().collectAsState()
+        SliderItem(
+            value = brightness,
+            valueRange = ReaderPreferences.COVER_SCREEN_DIMMEST..100,
+            steps = 0,
+            label = stringResource(AYMR.strings.pref_cover_screen_brightness),
+            valueText = "$brightness%",
+            onChange = { screenModel.preferences.coverScreenBrightness().set(it) },
+            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
+    }
 
     CheckboxItem(
         label = stringResource(MR.strings.pref_read_with_long_tap),

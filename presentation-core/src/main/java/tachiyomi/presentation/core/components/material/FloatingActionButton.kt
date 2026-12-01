@@ -46,14 +46,22 @@ fun ExtendedFloatingActionButton(
     contentColor: Color = contentColorFor(containerColor),
     elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
 ) {
+    // Frosted Ice: frosted glass over the content, tinted with the button's colour - no shadow,
+    // which would only show through the glass as a smudge.
+    val frosted = LocalFrostedIce.current
     FloatingActionButton(
-        modifier = modifier,
+        modifier = if (frosted) {
+            modifier.frostedGlass(LocalFrostHazeState.current, shape, containerColor)
+        } else {
+            modifier
+        },
         onClick = onClick,
         interactionSource = interactionSource,
         shape = shape,
-        containerColor = containerColor,
-        contentColor = contentColor,
-        elevation = elevation,
+        containerColor = if (frosted) Color.Transparent else containerColor,
+        // On frosted glass, the surface's own text colour reads best.
+        contentColor = if (frosted) MaterialTheme.colorScheme.onSurface else contentColor,
+        elevation = if (frosted) FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else elevation,
     ) {
         val minWidth by animateDpAsState(
             targetValue = if (expanded) ExtendedFabMinimumWidth else FabContainerWidth,

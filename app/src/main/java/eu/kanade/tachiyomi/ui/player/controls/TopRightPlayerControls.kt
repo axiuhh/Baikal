@@ -25,12 +25,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.ui.player.cast.CastButton
 import eu.kanade.tachiyomi.ui.player.controls.components.AutoPlaySwitch
 import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import tachiyomi.presentation.core.components.material.padding
@@ -57,6 +60,9 @@ fun TopRightPlayerControls(
     onMoreClick: () -> Unit,
     onMoreLongClick: () -> Unit,
 
+    // controller bindings, with a controller around
+    onControllerClick: (() -> Unit)? = null,
+
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -64,6 +70,8 @@ fun TopRightPlayerControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Absolute.SpaceEvenly,
     ) {
+        // Casting to a TV, as YouTube does: shows when there's one to cast to.
+        CastButton()
         AutoPlaySwitch(
             isChecked = autoPlayEnabled,
             onToggleAutoPlay = onToggleAutoPlay,
@@ -89,6 +97,13 @@ fun TopRightPlayerControls(
                 onClick = onQualityClick,
                 onLongClick = onQualityClick,
                 horizontalSpacing = MaterialTheme.padding.mediumSmall,
+            )
+        }
+        if (onControllerClick != null) {
+            ControlsButton(
+                icon = Icons.Default.SportsEsports,
+                onClick = onControllerClick,
+                modifier = Modifier.testTag("player_controller_bindings"),
             )
         }
         ControlsButton(

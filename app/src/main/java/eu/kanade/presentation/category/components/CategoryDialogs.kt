@@ -27,12 +27,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import eu.kanade.core.preference.asToggleableState
 import eu.kanade.presentation.category.visualName
+import eu.kanade.presentation.reader.ReadingModeOptions
+import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Duration.Companion.seconds
@@ -297,6 +300,51 @@ fun ChangeCategoryDialog(
                         )
                     }
                 }
+            }
+        },
+    )
+}
+
+/**
+ * The reading mode series in a manga category open in, unless they have one of their own -
+ * ahead of the app's default reading mode, and of asking when a series is first opened.
+ */
+@Composable
+fun CategoryReadingModeDialog(
+    categoryName: String,
+    current: ReadingMode,
+    onDismissRequest: () -> Unit,
+    onSelect: (ReadingMode) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+        title = { Text(text = stringResource(AYMR.strings.category_reading_mode_title, categoryName)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(AYMR.strings.category_reading_mode_summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ReadingModeOptions(
+                    options = ReadingMode.entries,
+                    selected = current,
+                    onSelect = onSelect,
+                    modifier = Modifier.padding(top = MaterialTheme.padding.small),
+                    labelFor = {
+                        if (it == ReadingMode.DEFAULT) {
+                            stringResource(AYMR.strings.category_reading_mode_none)
+                        } else {
+                            stringResource(it.stringRes)
+                        }
+                    },
+                )
             }
         },
     )

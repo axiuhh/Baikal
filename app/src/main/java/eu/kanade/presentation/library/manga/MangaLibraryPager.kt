@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.GlobalSearchItem
+import eu.kanade.presentation.library.components.NerpaSadFaces
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -153,6 +154,8 @@ private fun LibraryPagerEmptyScreen(
 
         EmptyScreen(
             stringRes = msg,
+            // Nerpa, sad: nothing found.
+            face = if (searchQuery.isNullOrEmpty()) null else remember { NerpaSadFaces.random() },
             modifier = Modifier.weight(1f),
         )
     }

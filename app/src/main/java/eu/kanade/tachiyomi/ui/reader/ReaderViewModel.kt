@@ -63,6 +63,8 @@ import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.category.manga.interactor.GetMangaCategories
+import tachiyomi.domain.category.model.CategoryReadingMode
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.model.Manga
@@ -103,6 +105,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private val setMangaViewerFlags: SetMangaViewerFlags = Injekt.get(),
     private val getIncognitoState: GetMangaIncognitoState = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val getMangaCategories: GetMangaCategories = Injekt.get(),
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(State())
@@ -285,7 +288,23 @@ class ReaderViewModel @JvmOverloads constructor(
                     val source = sourceManager.getOrStub(manga.source)
                     loader = ChapterLoader(context, downloadManager, downloadProvider, manga, source)
 
+                    categoryReadingMode = getMangaCategories.await(manga.id)
+                        .sortedBy { it.order }
+                        .map { CategoryReadingMode.get(it) }
+                        .firstOrNull { it != ReadingMode.DEFAULT.flagValue }
+
                     loadChapter(loader!!, chapterList.first { chapterId == it.chapter.id })
+
+                    // A series opened for the first time: ask how it reads, rather than leave it
+                    // on the default until someone digs through the settings - unless one of its
+                    // categories already says.
+                    val readingMode = ReadingMode.fromPreference(manga.readingMode.toInt())
+                    if (readingMode == ReadingMode.DEFAULT &&
+                        categoryReadingMode == null &&
+                        readerPreferences.askReadingMode().get()
+                    ) {
+                        mutableState.update { it.copy(dialog = Dialog.FirstReadingMode) }
+                    }
                     Result.success(true)
                 } else {
                     // Unlikely but okay
@@ -666,8 +685,16 @@ class ReaderViewModel @JvmOverloads constructor(
     /**
      * Returns the viewer position used by this manga or the default one.
      */
+
+    /**
+     * The reading mode of the first of the series' categories, in category order, that has one -
+     * the default for a series without its own, before the app-wide default.
+     */
+    @Volatile
+    private var categoryReadingMode: Int? = null
+
     fun getMangaReadingMode(resolveDefault: Boolean = true): Int {
-        val default = readerPreferences.defaultReadingMode().get()
+        val default = categoryReadingMode ?: readerPreferences.defaultReadingMode().get()
         val readingMode = ReadingMode.fromPreference(manga?.readingMode?.toInt())
         return when {
             resolveDefault && readingMode == ReadingMode.DEFAULT -> default
@@ -771,6 +798,22 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun showLoadingDialog() {
         mutableState.update { it.copy(dialog = Dialog.Loading) }
+    }
+
+    /**
+     * The answer to [Dialog.FirstReadingMode], saved for this series - the default too, so it
+     * isn't asked again. Through [setMangaReadingMode] either way: any change to the manga
+     * rebuilds the viewer, which then needs its chapters handed over again.
+     */
+    fun saveFirstReadingMode(readingMode: ReadingMode) {
+        closeDialog()
+        setMangaReadingMode(readingMode)
+    }
+
+    /** "Don't ask again" on [Dialog.FirstReadingMode]: this series stays on the default. */
+    fun stopAskingReadingMode() {
+        readerPreferences.askReadingMode().set(false)
+        closeDialog()
     }
 
     fun openReadingModeSelectDialog() {
@@ -980,6 +1023,7 @@ class ReaderViewModel @JvmOverloads constructor(
         data object Loading : Dialog
         data object Settings : Dialog
         data object ReadingModeSelect : Dialog
+        data object FirstReadingMode : Dialog
         data object OrientationModeSelect : Dialog
         data class PageActions(val page: ReaderPage) : Dialog
     }

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +52,7 @@ import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
+import eu.kanade.tachiyomi.data.backup.create.CloudBackupCopy
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.export.ExportEntry
@@ -86,7 +88,7 @@ import uy.kohesive.injekt.api.get
 object SettingsDataScreen : SearchableSettings {
 
     val restorePreferenceKeyString = MR.strings.label_backup
-    const val HELP_URL = "https://aniyomi.org/docs/faq/storage"
+    const val HELP_URL = "https://github.com/axiuhh/Baikal#help"
 
     @ReadOnlyComposable
     @Composable
@@ -193,6 +195,23 @@ object SettingsDataScreen : SearchableSettings {
         val navigator = LocalNavigator.currentOrThrow
 
         val lastAutoBackup by backupPreferences.lastAutoBackupTimestamp().collectAsState()
+        val cloudCopy by backupPreferences.cloudCopyUri().collectAsState()
+        val lastCloudCopy by backupPreferences.lastCloudCopyTimestamp().collectAsState()
+        val scope = rememberCoroutineScope()
+
+        // A file in Google Drive, Dropbox and the like for backups to be copied over.
+        val pickCloudCopy = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/octet-stream"),
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
+            backupPreferences.cloudCopyUri().set(uri.toString())
+            scope.launch {
+                val copied = CloudBackupCopy.copyLatest(context)
+                context.toast(if (copied) AYMR.strings.cloud_backup_copied else AYMR.strings.cloud_backup_set)
+            }
+        }
 
         val chooseBackup = rememberLauncherForActivityResult(
             object : ActivityResultContracts.GetContent() {
@@ -273,6 +292,37 @@ object SettingsDataScreen : SearchableSettings {
                         BackupCreateJob.setupTask(context, it)
                         true
                     },
+                ),
+                // Copies in the cloud
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(AYMR.strings.pref_cloud_backup),
+                    subtitle = if (cloudCopy.isBlank()) {
+                        stringResource(AYMR.strings.pref_cloud_backup_off)
+                    } else {
+                        stringResource(
+                            AYMR.strings.pref_cloud_backup_on,
+                            remember(cloudCopy) { cloudCopyName(context, cloudCopy) },
+                            relativeTimeSpanString(lastCloudCopy),
+                        )
+                    },
+                    onClick = { pickCloudCopy.launch("baikal-backup.tachibk") },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(AYMR.strings.pref_cloud_backup_now),
+                    enabled = cloudCopy.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            val copied = CloudBackupCopy.copyLatest(context)
+                            context.toast(
+                                if (copied) AYMR.strings.cloud_backup_copied else AYMR.strings.cloud_backup_failed,
+                            )
+                        }
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(AYMR.strings.pref_cloud_backup_stop),
+                    enabled = cloudCopy.isNotBlank(),
+                    onClick = { backupPreferences.cloudCopyUri().set("") },
                 ),
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.backup_info) +
@@ -394,7 +444,7 @@ object SettingsDataScreen : SearchableSettings {
                 options = exportOptions,
                 onConfirm = { options ->
                     exportOptions = options
-                    saveFileLauncher.launch("aniyomi_library.csv")
+                    saveFileLauncher.launch("baikal_library.csv")
                 },
                 onDismissRequest = { showDialog = false },
             )
@@ -497,3 +547,9 @@ object SettingsDataScreen : SearchableSettings {
         )
     }
 }
+
+/** The picked cloud file's name, as its app gives it - or just that there is one. */
+private fun cloudCopyName(context: Context, uri: String): String = runCatching {
+    context.contentResolver.query(uri.toUri(), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+}.getOrNull() ?: uri.toUri().lastPathSegment.orEmpty()

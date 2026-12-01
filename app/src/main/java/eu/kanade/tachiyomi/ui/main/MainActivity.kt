@@ -10,6 +10,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -59,12 +62,16 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.controller.ControllerPreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
+import eu.kanade.presentation.components.FrostedAlertDialog
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
+import eu.kanade.presentation.library.components.NerpaWatch
+import eu.kanade.presentation.library.components.nerpaFeeding
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
@@ -98,6 +105,8 @@ import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.ui.player.cast.CastRemoteButton
+import eu.kanade.tachiyomi.util.system.GamepadKeys
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
 import eu.kanade.tachiyomi.util.system.openInBrowser
@@ -153,6 +162,32 @@ class MainActivity : BaseActivity() {
 
     init {
         registerSecureActivity(this)
+    }
+
+    private val controllerPreferences: ControllerPreferences by injectLazy()
+
+    /** Any touch wakes Nerpa - and keeps it awake. */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) NerpaWatch.poke()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Asking whether to close the app, after a controller's B at the start screen. */
+    private var exitConfirmShown by mutableStateOf(false)
+
+    /**
+     * A controller's shoulder buttons, for the library and its tabs (see [GamepadKeys]); and its B
+     * at the start screen - where back would close the app - asks first, if Settings > Controller
+     * says to.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) NerpaWatch.poke()
+        if (GamepadKeys.dispatchShortcut(event)) return true
+        if (GamepadKeys.confirmsExit(event, backHandled = onBackPressedDispatcher.hasEnabledCallbacks())) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) exitConfirmShown = true
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -241,7 +276,8 @@ class MainActivity : BaseActivity() {
                     contentWindowInsets = scaffoldInsets,
                 ) { contentPadding ->
                     // Consume insets already used by app state banners
-                    Box {
+                    // Over every screen: the fish the library's pull-to-refresh tosses to Nerpa.
+                    Box(Modifier.nerpaFeeding()) {
                         // Shows current screen
                         DefaultNavigatorScreenTransition(
                             navigator = navigator,
@@ -260,6 +296,8 @@ class MainActivity : BaseActivity() {
                                     .background(MaterialTheme.colorScheme.surfaceContainer),
                             )
                         }
+                        // Casting, and looking around: back to the remote.
+                        CastRemoteButton(Modifier.align(Alignment.BottomEnd))
                     }
                 }
 
@@ -289,6 +327,20 @@ class MainActivity : BaseActivity() {
 
                 CheckForUpdates()
                 ShowOnboarding()
+            }
+
+            if (exitConfirmShown) {
+                FrostedAlertDialog(
+                    onDismissRequest = { exitConfirmShown = false },
+                    title = stringResource(AYMR.strings.controller_exit_title),
+                    confirmText = stringResource(MR.strings.action_close),
+                    onConfirm = {
+                        exitConfirmShown = false
+                        // As back would have: the system's own close for the app's root.
+                        onBackPressedDispatcher.onBackPressed()
+                    },
+                    dismissText = stringResource(MR.strings.action_cancel),
+                )
             }
 
             var showChangelog by remember { mutableStateOf(didMigration && !BuildConfig.DEBUG) }

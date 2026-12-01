@@ -40,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.components.material.upDownMovesOn
 
 @Composable
 fun SliderItem(
@@ -82,7 +83,9 @@ fun SliderItem(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             },
-            modifier = Modifier.weight(1.5f),
+            modifier = Modifier
+                .weight(1.5f)
+                .upDownMovesOn(),
             valueRange = min.toFloat()..max.toFloat(),
             steps = max - min,
         )
@@ -131,7 +134,9 @@ fun SliderItem(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             },
-            modifier = Modifier.weight(1.5f),
+            modifier = Modifier
+                .weight(1.5f)
+                .upDownMovesOn(),
             valueRange = min..max,
             steps = steps,
         )

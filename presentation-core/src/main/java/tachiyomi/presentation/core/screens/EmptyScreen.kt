@@ -40,11 +40,13 @@ fun EmptyScreen(
     stringRes: StringResource,
     modifier: Modifier = Modifier,
     actions: ImmutableList<EmptyScreenAction>? = null,
+    face: String? = null,
 ) {
     EmptyScreen(
         message = stringResource(stringRes),
         modifier = modifier,
         actions = actions,
+        face = face,
     )
 }
 
@@ -53,8 +55,10 @@ fun EmptyScreen(
     message: String,
     modifier: Modifier = Modifier,
     actions: ImmutableList<EmptyScreenAction>? = null,
+    // Its own face, or a sad Nerpa.
+    face: String? = null,
 ) {
-    val face = remember { getRandomErrorFace() }
+    val face = remember(face) { face ?: getRandomErrorFace() }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -99,21 +103,19 @@ fun EmptyScreen(
     }
 }
 
-private val ErrorFaces = listOf(
-    "(･o･;)",
-    "Σ(ಠ_ಠ)",
-    "ಥ_ಥ",
-    "(˘･_･˘)",
-    "(；￣Д￣)",
-    "(･Д･。",
-    "(╬ಠ益ಠ)",
-    "(╥﹏╥)",
-    "(⋟﹏⋞)",
-    "Ò︵Ó",
-    " ˙ᯅ˙)",
-    "(¬_¬)",
+/**
+ * Nerpa, Baikal's seal, sad - for an empty library, a category with nothing in it, a search that
+ * found nothing, an error: in place of the faces Baikal's forerunners used.
+ */
+val NerpaSadFaces = listOf(
+    "(╥⩊╥)っ)3",
+    "(´;⩊;)っ)3",
+    "(ಥ⩊ಥ)っ)3",
+    "(;•⩊•)っ)3",
+    "(˘⩊˘;)っ)3",
+    "(-⩊-;)っ)3",
 )
 
 private fun getRandomErrorFace(): String {
-    return ErrorFaces[Random.nextInt(ErrorFaces.size)]
+    return NerpaSadFaces[Random.nextInt(NerpaSadFaces.size)]
 }

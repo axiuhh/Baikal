@@ -45,7 +45,8 @@ class MigratorTest {
 
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(1, migrations.captured.size)
-        verify { migrationCompletedListener() }
+        // Called from a coroutine after the result is in: give it a moment.
+        verify(timeout = 2_000) { migrationCompletedListener() }
     }
 
     @Test
@@ -86,7 +87,8 @@ class MigratorTest {
 
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(2, migrations.captured.size)
-        verify { migrationCompletedListener() }
+        // Called from a coroutine after the result is in: give it a moment.
+        verify(timeout = 2_000) { migrationCompletedListener() }
     }
 
     @Test
@@ -114,7 +116,8 @@ class MigratorTest {
 
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(10, migrations.captured.size)
-        verify { migrationCompletedListener() }
+        // Called from a coroutine after the result is in: give it a moment.
+        verify(timeout = 2_000) { migrationCompletedListener() }
     }
 
     @Test
@@ -135,7 +138,8 @@ class MigratorTest {
 
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(2, migrations.captured.size)
-        verify { migrationCompletedListener() }
+        // Called from a coroutine after the result is in: give it a moment.
+        verify(timeout = 2_000) { migrationCompletedListener() }
     }
 
     companion object {

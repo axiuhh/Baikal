@@ -5,8 +5,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
@@ -39,6 +41,8 @@ fun MoreScreen(
     onIncognitoModeChange: (Boolean) -> Unit,
     navStyle: NavStyle,
     onClickAlt: () -> Unit,
+    onClickContinue: () -> Unit,
+    onClickCompleted: () -> Unit,
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
@@ -55,7 +59,7 @@ fun MoreScreen(
             modifier = Modifier.padding(contentPadding),
         ) {
             item {
-                LogoHeader()
+                LogoHeader(incognito = incognitoMode)
             }
             item {
                 SwitchPreferenceWidget(
@@ -73,6 +77,24 @@ fun MoreScreen(
                     icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
                     checked = incognitoMode,
                     onCheckedChanged = onIncognitoModeChange,
+                )
+            }
+
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(AYMR.strings.label_continue),
+                    subtitle = stringResource(AYMR.strings.continue_summary),
+                    icon = Icons.Outlined.PlayCircleOutline,
+                    onPreferenceClick = onClickContinue,
+                )
+            }
+
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(AYMR.strings.label_completed),
+                    subtitle = stringResource(AYMR.strings.completed_summary),
+                    icon = Icons.Outlined.EmojiEvents,
+                    onPreferenceClick = onClickCompleted,
                 )
             }
 

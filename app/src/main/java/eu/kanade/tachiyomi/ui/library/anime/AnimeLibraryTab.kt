@@ -35,6 +35,7 @@ import eu.kanade.presentation.library.DeleteLibraryEntryDialog
 import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
+import eu.kanade.presentation.library.components.libraryFrostEmphasis
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -43,6 +44,7 @@ import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearch
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.resumeLastWatched
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import kotlinx.collections.immutable.persistentListOf
@@ -120,6 +122,8 @@ data object AnimeLibraryTab : Tab {
         val defaultTitle = stringResource(AYMR.strings.label_anime_library)
 
         Scaffold(
+            // Covers would wash the usual frost out: the library has more, as much as is set.
+            frostEmphasis = libraryFrostEmphasis(),
             topBar = { scrollBehavior ->
                 val title = state.getToolbarTitle(
                     defaultTitle = defaultTitle,
@@ -145,6 +149,7 @@ data object AnimeLibraryTab : Tab {
                         )
                     },
                     onClickGlobalUpdate = { onClickRefresh(null) },
+                    onClickSeal = { scope.launch { resumeLastWatched(context) } },
                     onClickOpenRandomEntry = {
                         scope.launch {
                             val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()

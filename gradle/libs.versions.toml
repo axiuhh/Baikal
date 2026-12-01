@@ -12,6 +12,8 @@ spotless = "7.0.2"
 ktlint-core = "1.7.0"
 
 [libraries]
+# Chromecast: Google Cast, as YouTube casts.
+play-services-cast-framework = "com.google.android.gms:play-services-cast-framework:22.1.0"
 desugar = "com.android.tools:desugar_jdk_libs:2.1.5"
 android-shortcut-gradle = "com.github.zellius:android-shortcut-gradle-plugin:0.1.2"
 
@@ -48,8 +50,14 @@ coil-gif = { module = "io.coil-kt.coil3:coil-gif" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp" }
 
-subsamplingscaleimageview = "com.github.tachiyomiorg:subsampling-scale-image-view:66e0db195d"
-image-decoder = "com.github.tachiyomiorg:image-decoder:41c059e540"
+# Mihon's fork: built against ca.mpreg:imagedecoder, which the WebGPU reader needs too.
+subsamplingscaleimageview = "com.github.mihonapp:subsampling-scale-image-view:1b283e2bc4"
+# Replaces tachiyomiorg:image-decoder: both ship libimagedecoder.so, so only one can be in the APK.
+image-decoder = "ca.mpreg:imagedecoder:15"
+# The WebGPU reader. Only its prebuilt libresize.so is taken from here: the Kotlin side is the
+# in-tree :webgpuviewer module, and androidx.webgpu comes from gradle/vendor (see its README).
+webgpuviewer = "ca.mpreg:webgpuviewer:49"
+androidx-webgpu = "androidx.webgpu:webgpu:1.0.0-dev06"
 
 natural-comparator = "com.github.gpanther:java-nat-sort:natural-comparator-1.1"
 
@@ -57,10 +65,12 @@ richtext-commonmark = { module = "com.halilibo.compose-richtext:richtext-commonm
 richtext-m3 = { module = "com.halilibo.compose-richtext:richtext-ui-material3", version.ref = "richtext" }
 
 material = "com.google.android.material:material:1.12.0"
-flexible-adapter-core = "com.github.arkon.FlexibleAdapter:flexible-adapter:c8013533"
+flexible-adapter-core = "eu.davidea:flexible-adapter:5.1.0"
 photoview = "com.github.chrisbanes:PhotoView:2.3.0"
 directionalviewpager = "com.github.tachiyomiorg:DirectionalViewPager:1.0.0"
 insetter = "dev.chrisbanes.insetter:insetter:0.6.1"
+# Backdrop blur for the Frosted Ice effect (1.6.x: built on Compose 1.8, within the BOM).
+haze = "dev.chrisbanes.haze:haze:1.6.10"
 compose-materialmotion = "io.github.fornewid:material-motion-compose-core:2.0.1"
 compose-webview = "io.github.kevinnzou:compose-webview:0.33.6"
 compose-grid = "io.woong.compose.grid:grid:1.2.2"
@@ -89,6 +99,9 @@ sqldelight-dialects-sql = { module = "app.cash.sqldelight:sqlite-3-38-dialect", 
 junit = "org.junit.jupiter:junit-jupiter:5.11.4"
 kotest-assertions = "io.kotest:kotest-assertions-core:5.9.1"
 mockk = "io.mockk:mockk:1.13.17"
+robolectric = "org.robolectric:robolectric:4.18.1"
+junit4 = "junit:junit:4.13.2"
+junit-vintage = "org.junit.vintage:junit-vintage-engine:5.11.4"
 
 voyager-navigator = { module = "cafe.adriel.voyager:voyager-navigator", version.ref = "voyager" }
 voyager-screenmodel = { module = "cafe.adriel.voyager:voyager-screenmodel", version.ref = "voyager" }
@@ -113,3 +126,4 @@ sqldelight = ["sqldelight-android-driver", "sqldelight-coroutines", "sqldelight-
 voyager = ["voyager-navigator", "voyager-screenmodel", "voyager-tab-navigator", "voyager-transitions"]
 richtext = ["richtext-commonmark", "richtext-m3"]
 test = ["junit", "kotest-assertions", "mockk"]
+ui-test = ["robolectric", "junit4"]

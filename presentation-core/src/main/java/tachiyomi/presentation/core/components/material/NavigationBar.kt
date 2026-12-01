@@ -31,9 +31,9 @@ fun NavigationBar(
     content: @Composable RowScope.() -> Unit,
 ) {
     androidx.compose.material3.Surface(
-        color = containerColor,
+        color = frostedContainerColor(containerColor),
         contentColor = contentColor,
-        tonalElevation = tonalElevation,
+        tonalElevation = if (LocalFrostedBar.current) 0.dp else tonalElevation,
         modifier = modifier,
     ) {
         Row(

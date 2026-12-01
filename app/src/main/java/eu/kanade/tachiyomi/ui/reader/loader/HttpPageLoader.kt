@@ -22,6 +22,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.min
@@ -45,21 +46,39 @@ internal class HttpPageLoader(
      */
     private val queue = PriorityBlockingQueue<PriorityPage>()
 
-    private val preloadSize = 4
+    /**
+     * Pages downloaded ahead of each page asked for. Only downloaded - into the chapter cache, not
+     * decoded - so it costs storage, not memory: enough that a quick swipe through finds them there.
+     */
+    private val preloadSize = 8
+
+    /** Pages already being fetched, so a page queued twice isn't fetched twice at once. */
+    private val inFlight: MutableSet<ReaderPage> = ConcurrentHashMap.newKeySet()
 
     // SY -->
     private val dataSaver = DataSaver(source, sourcePreferences)
     // SY <--
 
     init {
-        scope.launchIO {
-            flow {
-                while (true) {
-                    emit(runInterruptible { queue.take() }.page)
+        // A few at once: one big page - a comic's, say - doesn't hold up the ones after it. The
+        // source's own rate limits still apply, in its client.
+        repeat(DOWNLOADS_AT_ONCE) {
+            scope.launchIO {
+                flow {
+                    while (true) {
+                        emit(runInterruptible { queue.take() }.page)
+                    }
                 }
+                    .filter { it.status == Page.State.QUEUE }
+                    .collect { page ->
+                        if (!inFlight.add(page)) return@collect
+                        try {
+                            internalLoadPage(page)
+                        } finally {
+                            inFlight.remove(page)
+                        }
+                    }
             }
-                .filter { it.status == Page.State.QUEUE }
-                .collect(::internalLoadPage)
         }
     }
 
@@ -192,14 +211,24 @@ internal class HttpPageLoader(
             val imageUrl = page.imageUrl!!
 
             if (!chapterCache.isImageInCache(imageUrl)) {
+                // Set by the WebGPU reader, which decodes the page as it downloads.
+                val live = page.downloadStream
                 page.status = Page.State.DOWNLOAD_IMAGE
-                val imageResponse = source.getImage(page, dataSaver)
-                chapterCache.putImageToCache(imageUrl, imageResponse)
+                try {
+                    val imageResponse = source.getImage(page, dataSaver)
+                    chapterCache.putImageToCache(imageUrl, imageResponse, live)
+                    live?.finish()
+                } catch (e: Throwable) {
+                    live?.finish(e)
+                    throw e
+                }
             }
 
+            page.downloadStream = null
             page.stream = { chapterCache.getImageFile(imageUrl).inputStream() }
             page.status = Page.State.READY
         } catch (e: Throwable) {
+            page.downloadStream = null
             page.status = Page.State.ERROR
             if (e is CancellationException) {
                 throw e
@@ -207,6 +236,9 @@ internal class HttpPageLoader(
         }
     }
 }
+
+/** How many pages download at once. */
+private const val DOWNLOADS_AT_ONCE = 3
 
 /**
  * Data class used to keep ordering of pages in order to maintain priority.

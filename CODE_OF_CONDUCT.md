@@ -59,8 +59,9 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community moderators responsible for enforcement at
-the [Tachiyomi Discord server](https://discord.gg/tachiyomi).
+reported to the maintainers responsible for enforcement by opening an
+[issue](https://github.com/axiuhh/Baikal/issues), or, for anything that shouldn't
+be public, by contacting the maintainer through their GitHub profile.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community moderators are obligated to respect the privacy and security of the

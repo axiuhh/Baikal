@@ -36,6 +36,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.components.material.upDownMovesOn
 import kotlin.math.max
 import kotlin.math.min
 
@@ -81,7 +82,9 @@ fun TintedSliderItem(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             },
-            modifier = Modifier.weight(1.5f),
+            modifier = Modifier
+                .weight(1.5f)
+                .upDownMovesOn(),
             valueRange = min.toFloat()..max.toFloat(),
             steps = max - min,
             tint = tint,

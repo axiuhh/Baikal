@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -58,6 +59,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
@@ -168,10 +170,17 @@ private fun ContentDrawScope.onDrawScrollbar(
 
     return {
         if (showScrollbar) {
-            drawRect(
+            // A slim, rounded sliver, set a little in from the edge.
+            val inset = if (orientation == Orientation.Vertical) {
+                Offset(if (atEnd) -thickness else thickness, 0f)
+            } else {
+                Offset(0f, if (atEnd) -thickness else thickness)
+            }
+            drawRoundRect(
                 color = color,
-                topLeft = topLeft,
+                topLeft = topLeft + inset,
                 size = size,
+                cornerRadius = CornerRadius(thickness / 2),
                 alpha = alpha(),
             )
         }
@@ -228,9 +237,9 @@ private fun Modifier.drawScrollbar(
     }
     val atEnd = if (orientation == Orientation.Vertical) isLtr else true
 
-    val context = LocalContext.current
-    val thickness = remember { ViewConfiguration.get(context).scaledScrollBarSize.toFloat() }
-    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.364f)
+    // Slim and soft: 3dp, the theme's accent at low strength.
+    val thickness = with(LocalDensity.current) { 3.dp.toPx() }
+    val color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
     Modifier
         .nestedScroll(nestedScrollConnection)
         .drawWithContent {

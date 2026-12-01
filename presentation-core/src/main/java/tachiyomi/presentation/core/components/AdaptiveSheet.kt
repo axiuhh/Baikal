@@ -30,16 +30,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -47,6 +53,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import tachiyomi.presentation.core.components.material.LocalFrostedIce
+import tachiyomi.presentation.core.components.material.LocalFrostedSheetBlur
+import tachiyomi.presentation.core.components.material.frostTint
+import tachiyomi.presentation.core.components.material.frostedSheetEdge
+import tachiyomi.presentation.core.components.material.frostedSheetFrost
 import kotlin.math.roundToInt
 
 private val sheetAnimationSpec = tween<Float>(durationMillis = 350)
@@ -61,6 +72,16 @@ fun AdaptiveSheet(
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    // Baikal: Frosted Ice - the app blurred behind (where the window allows it), under an icy tint.
+    val frosted = LocalFrostedIce.current
+    val blurBehind = LocalFrostedSheetBlur.current
+    val sheetColor = when {
+        !frosted -> MaterialTheme.colorScheme.surfaceContainerHigh
+        blurBehind -> frostTint(alpha = 0.74f)
+        else -> frostTint(alpha = 0.95f)
+    }
+    val sheetEdge = if (frosted) Modifier.frostedSheetEdge(MaterialTheme.shapes.extraLarge) else Modifier
+    val sheetFrost = if (frosted) Modifier.frostedSheetFrost() else Modifier
     val maxWidth = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
         600.dp
     } else {
@@ -82,6 +103,8 @@ fun AdaptiveSheet(
         }
         Box(
             modifier = Modifier
+                // Tapped, the scrim dismisses; it isn't somewhere a controller's focus stops.
+                .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = null,
                     indication = null,
@@ -94,6 +117,8 @@ fun AdaptiveSheet(
             Surface(
                 modifier = Modifier
                     .requiredWidthIn(max = maxWidth)
+                    // Takes taps so they don't reach the scrim - not focus, which goes to what's in it.
+                    .focusProperties { canFocus = false }
                     .clickable(
                         interactionSource = null,
                         indication = null,
@@ -101,12 +126,16 @@ fun AdaptiveSheet(
                     )
                     .systemBarsPadding()
                     .padding(vertical = 16.dp)
-                    .then(modifier),
+                    .then(modifier)
+                    .then(sheetEdge),
                 shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = sheetColor,
                 content = {
                     BackHandler(enabled = alpha > 0f, onBack = internalOnDismissRequest)
-                    content()
+                    Box(modifier = sheetFrost) {
+                        content()
+                        ControllerFocusIntoSheet()
+                    }
                 },
             )
 
@@ -132,6 +161,8 @@ fun AdaptiveSheet(
         }
         Box(
             modifier = Modifier
+                // Tapped, the scrim dismisses; it isn't somewhere a controller's focus stops.
+                .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = null,
                     indication = null,
@@ -150,6 +181,8 @@ fun AdaptiveSheet(
             Surface(
                 modifier = Modifier
                     .widthIn(max = maxWidth)
+                    // Takes taps so they don't reach the scrim - not focus, which goes to what's in it.
+                    .focusProperties { canFocus = false }
                     .clickable(
                         interactionSource = null,
                         indication = null,
@@ -184,15 +217,19 @@ fun AdaptiveSheet(
                         enabled = enableSwipeDismiss,
                     )
                     .navigationBarsPadding()
-                    .statusBarsPadding(),
+                    .statusBarsPadding()
+                    .then(sheetEdge),
                 shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = sheetColor,
                 content = {
                     BackHandler(
                         enabled = anchoredDraggableState.targetValue == 0,
                         onBack = internalOnDismissRequest,
                     )
-                    content()
+                    Box(modifier = sheetFrost) {
+                        content()
+                        ControllerFocusIntoSheet()
+                    }
                 },
             )
 
@@ -256,4 +293,16 @@ private fun <T> AnchoredDraggableState<T>.preUpPostDownNestedScrollConnection(
 
     @JvmName("offsetToFloat")
     private fun Offset.toFloat(): Float = this.y
+}
+
+/** Opened with a controller in use, a sheet starts with focus on the first thing in it to pick. */
+@Composable
+private fun ControllerFocusIntoSheet() {
+    val inputMode = LocalInputModeManager.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        if (inputMode.inputMode != InputMode.Keyboard) return@LaunchedEffect
+        withFrameNanos { }
+        focusManager.moveFocus(FocusDirection.Next)
+    }
 }

@@ -87,4 +87,7 @@ end
 function aniyomi.right_seek_by(value)
     aniyomi.seek_by(value)
 end
+-- Baikal: the same functions under its own name; custom button scripts may use either.
+baikal = aniyomi
+
 return aniyomi

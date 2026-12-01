@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,8 +64,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -78,13 +83,17 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.entries.components.DescriptionCaret
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.entries.components.fadeOutAtBottom
+import eu.kanade.presentation.library.components.seriesCoverTilt
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.components.material.padding
@@ -111,10 +120,6 @@ fun MangaInfoBox(
 ) {
     Box(modifier = modifier) {
         // Backdrop
-        val backdropGradientColors = listOf(
-            Color.Transparent,
-            MaterialTheme.colorScheme.background,
-        )
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
@@ -124,10 +129,14 @@ fun MangaInfoBox(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .matchParentSize()
+                // Fades out by itself, rather than under the background colour: whatever is behind
+                // the page - the frost - shows through all the way down.
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
                     drawRect(
-                        brush = Brush.verticalGradient(colors = backdropGradientColors),
+                        brush = Brush.verticalGradient(colors = listOf(Color.Black, Color.Transparent)),
+                        blendMode = BlendMode.DstIn,
                     )
                 }
                 .blur(4.dp)
@@ -168,6 +177,7 @@ fun MangaActionRow(
     onAddToLibraryClicked: () -> Unit,
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
+    onCrossTypeClicked: () -> Unit,
     onTrackingClicked: () -> Unit,
     onEditIntervalClicked: (() -> Unit)?,
     onEditCategory: (() -> Unit)?,
@@ -230,6 +240,13 @@ fun MangaActionRow(
                 onLongClick = onWebViewLongClicked,
             )
         }
+        // Baikal: the same series on the other side - in the library, or searched for.
+        MangaActionButton(
+            title = stringResource(AYMR.strings.action_watch_anime),
+            icon = Icons.Outlined.LiveTv,
+            color = defaultActionButtonColor,
+            onClick = onCrossTypeClicked,
+        )
     }
 }
 
@@ -348,7 +365,10 @@ private fun MangaAndSourceTitlesLarge(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ItemCover.Book(
-            modifier = Modifier.fillMaxWidth(0.65f),
+            // Tilts under the finger, as it did in the library.
+            modifier = Modifier
+                .fillMaxWidth(0.65f)
+                .seriesCoverTilt(SeriesCoverCorner),
             data = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
                 .crossfade(true)
@@ -389,7 +409,8 @@ private fun MangaAndSourceTitlesSmall(
         ItemCover.Book(
             modifier = Modifier
                 .sizeIn(maxWidth = 100.dp)
-                .align(Alignment.Top),
+                .align(Alignment.Top)
+                .seriesCoverTilt(SeriesCoverCorner),
             data = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
                 .crossfade(true)
@@ -570,6 +591,8 @@ private fun MangaSummary(
         targetValue = if (expanded) 1f else 0f,
         label = "summary",
     )
+    // How much of the description shows: where its fade ends.
+    var visibleHeight by remember { mutableIntStateOf(0) }
     Layout(
         modifier = modifier.clipToBounds(),
         contents = listOf(
@@ -592,26 +615,15 @@ private fun MangaSummary(
                         maxLines = Int.MAX_VALUE,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.secondaryItemAlpha(),
+                        // Collapsed, the last line fades out into what's behind it.
+                        modifier = Modifier
+                            .secondaryItemAlpha()
+                            .fadeOutAtBottom({ visibleHeight }, DescriptionFadeHeight, { 1f - animProgress }),
                     )
                 }
             },
             {
-                val colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background)
-                Box(
-                    modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_caret_down)
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(image, !expanded),
-                        contentDescription = stringResource(
-                            if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand,
-                        ),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.background(Brush.radialGradient(colors = colors.asReversed())),
-                    )
-                }
+                DescriptionCaret(expanded = expanded)
             },
         ),
     ) { (shrunk, expanded, actual, scrim), constraints ->
@@ -622,7 +634,7 @@ private fun MangaSummary(
             .measure(constraints)
             .height
         val heightDelta = expandedHeight - shrunkHeight
-        val scrimHeight = 24.dp.roundToPx()
+        val scrimHeight = DescriptionFadeHeight.roundToPx()
 
         val actualPlaceable = actual.single()
             .measure(constraints)
@@ -630,6 +642,7 @@ private fun MangaSummary(
             .measure(Constraints.fixed(width = constraints.maxWidth, height = scrimHeight))
 
         val currentHeight = shrunkHeight + ((heightDelta + scrimHeight) * animProgress).roundToInt()
+        visibleHeight = currentHeight
         layout(constraints.maxWidth, currentHeight) {
             actualPlaceable.place(0, 0)
 
@@ -638,6 +651,11 @@ private fun MangaSummary(
         }
     }
 }
+
+private val DescriptionFadeHeight = 24.dp
+
+/** The corners of ItemCover\'s default shape, for the tilt\'s glint. */
+private val SeriesCoverCorner = 4.dp
 
 private val DefaultTagChipModifier = Modifier.padding(vertical = 4.dp)
 

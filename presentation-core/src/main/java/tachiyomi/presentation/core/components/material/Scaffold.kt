@@ -18,6 +18,10 @@
 
 package tachiyomi.presentation.core.components.material
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.MutableWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -34,19 +39,41 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMaxBy
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -111,10 +138,22 @@ fun Scaffold(
     containerColor: Color = MaterialTheme.colorScheme.background,
     contentColor: Color = contentColorFor(containerColor),
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    /** Baikal: more Frosted Ice than usual for this screen - the library's. */
+    frostEmphasis: FrostEmphasis? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // Tachiyomi: Handle consumed window insets
     val remainingWindowInsets = remember { MutableWindowInsets() }
+
+    // Baikal: Frosted Ice - the bars as frozen glass over the content scrolling under them.
+    val frosted = LocalFrostedIce.current
+    val hazeState = if (frosted) remember { HazeState() } else null
+    val extraBottomPadding = LocalScaffoldExtraBottomPadding.current
+    // Baikal: getting around with a controller. Content runs behind the top bar, so to focus search
+    // it isn't "below" it: down from the bar is sent into it, and a screen opened with a controller
+    // starts in it.
+    val contentFocus = remember { FocusRequester() }
+    ControllerFocusOnOpen(contentFocus)
     androidx.compose.material3.Surface(
         modifier = Modifier
             .nestedScroll(topBarScrollBehavior.nestedScrollConnection)
@@ -127,16 +166,69 @@ fun Scaffold(
         color = containerColor,
         contentColor = contentColor,
     ) {
-        ScaffoldLayout(
-            fabPosition = floatingActionButtonPosition,
-            topBar = { topBar(topBarScrollBehavior) },
-            startBar = startBar,
-            bottomBar = bottomBar,
-            content = content,
-            snackbar = snackbarHost,
-            contentWindowInsets = remainingWindowInsets,
-            fab = floatingActionButton,
-        )
+        CompositionLocalProvider(
+            LocalFrostHazeState provides hazeState,
+            LocalFrostEmphasis provides (frostEmphasis ?: LocalFrostEmphasis.current),
+        ) {
+            ScaffoldLayout(
+                fabPosition = floatingActionButtonPosition,
+                topBar = {
+                    if (hazeState != null) {
+                        Box(Modifier.downInto(contentFocus).frostedIce(hazeState, FrostEdge.Bottom)) {
+                            CompositionLocalProvider(LocalFrostedBar provides true) {
+                                topBar(topBarScrollBehavior)
+                            }
+                        }
+                    } else {
+                        Box(Modifier.downInto(contentFocus)) { topBar(topBarScrollBehavior) }
+                    }
+                },
+                startBar = {
+                    if (hazeState != null) {
+                        // A navigation rail: the navigation bar's frosted glass, standing on its side.
+                        Box(Modifier.acrossInto(contentFocus).frostedIce(hazeState, FrostEdge.End)) {
+                            CompositionLocalProvider(LocalFrostedBar provides true, content = startBar)
+                        }
+                    } else {
+                        Box(Modifier.acrossInto(contentFocus)) { startBar() }
+                    }
+                },
+                bottomBar = {
+                    if (hazeState != null) {
+                        Box(Modifier.upInto(contentFocus).frostedIce(hazeState, FrostEdge.Top)) {
+                            CompositionLocalProvider(LocalFrostedBar provides true, content = bottomBar)
+                        }
+                    } else {
+                        Box(Modifier.upInto(contentFocus)) { bottomBar() }
+                    }
+                },
+                content = { padding ->
+                    // Scaffolds inside this one have their own bars: the extra padding was for this one.
+                    // And what's focused is scrolled clear of the bars, not just into the screen
+                    // behind them (see BarsAwareBringIntoView).
+                    CompositionLocalProvider(
+                        LocalScaffoldExtraBottomPadding provides 0.dp,
+                        LocalBringIntoViewSpec provides rememberBarsAwareBringIntoView(padding),
+                    ) {
+                        if (hazeState != null) {
+                            // The frost is the screen's background: behind everything on it, and under
+                            // the frosted bars, which blur it with the rest.
+                            // A layer of its own, drawn once and kept, while the content over it moves.
+                            Box(Modifier.fillMaxSize().hazeSource(hazeState).focusTargetFor(contentFocus)) {
+                                FrostLayer(Modifier.matchParentSize())
+                                content(padding)
+                            }
+                        } else {
+                            Box(Modifier.focusTargetFor(contentFocus)) { content(padding) }
+                        }
+                    }
+                },
+                extraBottomPadding = extraBottomPadding,
+                snackbar = snackbarHost,
+                contentWindowInsets = remainingWindowInsets,
+                fab = floatingActionButton,
+            )
+        }
     }
 }
 
@@ -163,6 +255,7 @@ private fun ScaffoldLayout(
     fab: @Composable () -> Unit,
     contentWindowInsets: WindowInsets,
     bottomBar: @Composable () -> Unit,
+    extraBottomPadding: Dp = 0.dp,
 ) {
     SubcomposeLayout { constraints ->
         val layoutWidth = constraints.maxWidth
@@ -178,7 +271,8 @@ private fun ScaffoldLayout(
         layout(layoutWidth, layoutHeight) {
             val leftInset = contentWindowInsets.getLeft(this@SubcomposeLayout, layoutDirection)
             val rightInset = contentWindowInsets.getRight(this@SubcomposeLayout, layoutDirection)
-            val bottomInset = contentWindowInsets.getBottom(this@SubcomposeLayout)
+            // Baikal: plus a frosted bar drawn over the content from outside - LocalScaffoldExtraBottomPadding.
+            val bottomInset = contentWindowInsets.getBottom(this@SubcomposeLayout) + extraBottomPadding.roundToPx()
 
             // Tachiyomi: Add startBar slot for Navigation Rail
             val startBarPlaceables = subcompose(ScaffoldLayoutContent.StartBar, startBar).fastMap {
@@ -261,16 +355,18 @@ private fun ScaffoldLayout(
                 val insets = contentWindowInsets.asPaddingValues(this@SubcomposeLayout)
                 val fabOffsetDp = fabOffsetFromBottom?.toDp() ?: 0.dp
                 val bottomBarHeightPx = bottomBarHeight ?: 0
+                // Baikal: a frosted top bar's box is there even with no bar in it, at no height.
+                val hasTopBar = topBarPlaceables.isNotEmpty() && topBarHeight != 0
                 val innerPadding = PaddingValues(
                     top =
-                    if (topBarPlaceables.isEmpty()) {
+                    if (!hasTopBar) {
                         insets.calculateTopPadding()
                     } else {
                         topBarHeight.toDp()
                     },
                     // Tachiyomi: Also take account of fab height when providing inner padding
                     bottom = if (bottomBarPlaceables.isEmpty() || bottomBarHeightPx == 0) {
-                        max(insets.calculateBottomPadding(), fabOffsetDp)
+                        max(insets.calculateBottomPadding() + extraBottomPadding, fabOffsetDp)
                     } else {
                         max(bottomBarHeightPx.toDp(), fabOffsetDp)
                     },
@@ -359,3 +455,84 @@ internal class FabPlacement(
 private val FabSpacing = 16.dp
 
 private enum class ScaffoldLayoutContent { TopBar, MainContent, Snackbar, Fab, BottomBar, StartBar }
+
+/** Where focus goes into a Scaffold's content: a group, entered at its top. */
+private fun Modifier.focusTargetFor(requester: FocusRequester): Modifier = this
+    .focusRequester(requester)
+    .focusGroup()
+
+/** Down, from anything in here - a top bar - goes into the content behind [content]. */
+private fun Modifier.downInto(content: FocusRequester): Modifier = into(content, Key.DirectionDown, FocusDirection.Down)
+
+/** Up, from anything in here - a navigation bar - goes into the content behind [content]. */
+private fun Modifier.upInto(content: FocusRequester): Modifier = into(content, Key.DirectionUp, FocusDirection.Up)
+
+/** Across, from anything in here - a navigation rail - goes into the content beside it. */
+private fun Modifier.acrossInto(content: FocusRequester): Modifier = composed {
+    val key = if (LocalLayoutDirection.current == LayoutDirection.Ltr) Key.DirectionRight else Key.DirectionLeft
+    into(content, key, if (key == Key.DirectionRight) FocusDirection.Right else FocusDirection.Left)
+}
+
+private fun Modifier.into(content: FocusRequester, key: Key, direction: FocusDirection): Modifier =
+    onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown || event.key != key) return@onPreviewKeyEvent false
+        content.requestFocus(direction)
+    }
+
+/**
+ * Brings what's focused into view clear of the bars: content runs behind them, so a scroller filling
+ * the content counts the [padding] the bars take as out of view. Smaller scrollers (a row of themes,
+ * say) are left as they are.
+ */
+@Composable
+private fun rememberBarsAwareBringIntoView(padding: PaddingValues): BringIntoViewSpec {
+    val density = LocalDensity.current
+    val top = with(density) { padding.calculateTopPadding().toPx() }
+    val bottom = with(density) { padding.calculateBottomPadding().toPx() }
+    val height = LocalWindowInfo.current.containerSize.height.toFloat()
+    return remember(top, bottom, height) { BarsAwareBringIntoView(top, bottom, height) }
+}
+
+private class BarsAwareBringIntoView(
+    private val top: Float,
+    private val bottom: Float,
+    private val screenHeight: Float,
+) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        // Only a scroller as tall as the screen's content, running behind the bars.
+        val padded = containerSize >= screenHeight * 0.6f && (top > 0f || bottom > 0f)
+        val start = if (padded) top else 0f
+        val end = if (padded) containerSize - bottom else containerSize
+        if (end - start <= 0f) return 0f
+        val leading = offset - start
+        val trailing = offset + size - end
+        return when {
+            leading >= 0f && trailing <= 0f -> 0f
+            leading < 0f && trailing > 0f -> 0f
+            abs(leading) < abs(trailing) -> leading
+            else -> trailing
+        }
+    }
+}
+
+/**
+ * The screen newest to open - the innermost Scaffold, where Scaffolds nest - for focus to start in
+ * when a controller's in use.
+ */
+private object ScaffoldFocus {
+    var newest: FocusRequester? = null
+}
+
+/** With a controller in use, a screen opens with focus in its content, ready for the d-pad. */
+@Composable
+private fun ControllerFocusOnOpen(content: FocusRequester) {
+    val inputMode = LocalInputModeManager.current
+    SideEffect { ScaffoldFocus.newest = content }
+    LaunchedEffect(content) {
+        if (inputMode.inputMode != InputMode.Keyboard) return@LaunchedEffect
+        // Once laid out - and once any Scaffold inside this one has had its say.
+        withFrameNanos { }
+        withFrameNanos { }
+        if (ScaffoldFocus.newest === content) content.requestFocus(FocusDirection.Enter)
+    }
+}

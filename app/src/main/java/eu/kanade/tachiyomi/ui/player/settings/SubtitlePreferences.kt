@@ -51,6 +51,9 @@ class SubtitlePreferences(
     fun subtitlesDelay() = preferenceStore.getInt("pref_subtitles_delay", 0)
     fun subtitlesSpeed() = preferenceStore.getFloat("pref_subtitles_speed", 1f)
     fun subtitlesSecondaryDelay() = preferenceStore.getInt("pref_subtitles_secondary_delay", 0)
+
+    /** How subtitles look on the TV while casting: a saved [eu.kanade.tachiyomi.ui.player.cast.CastSubtitleStyle]. */
+    fun castSubtitleStyle() = preferenceStore.getString("pref_cast_subtitle_style", "")
 }
 
 enum class SubtitleJustification(

@@ -51,16 +51,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
@@ -127,6 +133,8 @@ fun PlayerSheet(
     }
     Box(
         modifier = Modifier
+            // Tapped, the scrim dismisses; it isn't somewhere a controller's focus stops.
+            .focusProperties { canFocus = false }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -146,6 +154,8 @@ fun PlayerSheet(
         Surface(
             modifier = Modifier
                 .sizeIn(maxWidth = maxWidth, maxHeight = maxHeight)
+                // Takes taps so they don't reach the scrim - not focus, which goes to what's in it.
+                .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -182,6 +192,14 @@ fun PlayerSheet(
                     onBack = internalOnDismissRequest,
                 )
                 content()
+                // Opened with a controller in use: focus starts on the first thing in it to pick.
+                val inputMode = LocalInputModeManager.current
+                val focusManager = LocalFocusManager.current
+                LaunchedEffect(Unit) {
+                    if (inputMode.inputMode != InputMode.Keyboard) return@LaunchedEffect
+                    withFrameNanos { }
+                    focusManager.moveFocus(FocusDirection.Next)
+                }
             },
         )
 

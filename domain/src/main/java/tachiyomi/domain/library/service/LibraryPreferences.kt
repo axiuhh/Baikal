@@ -65,6 +65,9 @@ class LibraryPreferences(
 
     fun categoryTabs() = preferenceStore.getBoolean("display_category_tabs", true)
 
+    /** Swiping past the last category goes round to the first, and back. */
+    fun wrapCategories() = preferenceStore.getBoolean("pref_library_wrap_categories", false)
+
     fun categoryNumberOfItems() = preferenceStore.getBoolean("display_number_of_items", false)
 
     fun categorizedDisplaySettings() = preferenceStore.getBoolean("categorized_display", false)

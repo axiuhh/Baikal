@@ -18,7 +18,10 @@ import tachiyomi.domain.category.manga.interactor.GetVisibleMangaCategories
 import tachiyomi.domain.category.manga.interactor.HideMangaCategory
 import tachiyomi.domain.category.manga.interactor.RenameMangaCategory
 import tachiyomi.domain.category.manga.interactor.ReorderMangaCategory
+import tachiyomi.domain.category.manga.interactor.UpdateMangaCategory
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryReadingMode
+import tachiyomi.domain.category.model.CategoryUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
@@ -33,6 +36,7 @@ class MangaCategoryScreenModel(
     private val reorderCategory: ReorderMangaCategory = Injekt.get(),
     private val renameCategory: RenameMangaCategory = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val updateCategory: UpdateMangaCategory = Injekt.get(),
 ) : StateScreenModel<MangaCategoryScreenState>(MangaCategoryScreenState.Loading) {
 
     private val _events: Channel<MangaCategoryEvent> = Channel()
@@ -114,6 +118,19 @@ class MangaCategoryScreenModel(
         }
     }
 
+    /** Series in [category] without a reading mode of their own read in [readingMode]. */
+    fun setReadingMode(category: Category, readingMode: Int) {
+        screenModelScope.launch {
+            val update = CategoryUpdate(
+                id = category.id,
+                flags = CategoryReadingMode.withReadingMode(category.flags, readingMode),
+            )
+            if (updateCategory.await(update) is UpdateMangaCategory.Result.Error) {
+                _events.send(MangaCategoryEvent.InternalError)
+            }
+        }
+    }
+
     fun showDialog(dialog: MangaCategoryDialog) {
         mutableState.update {
             when (it) {
@@ -137,6 +154,7 @@ sealed interface MangaCategoryDialog {
     data object Create : MangaCategoryDialog
     data class Rename(val category: Category) : MangaCategoryDialog
     data class Delete(val category: Category) : MangaCategoryDialog
+    data class ReadingMode(val category: Category) : MangaCategoryDialog
 }
 
 sealed interface MangaCategoryEvent {

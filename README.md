@@ -1,87 +1,67 @@
 <div align="center">
 
-<a href="https://aniyomi.org">
-    <img src="./.github/assets/logo.png" alt="Aniyomi logo" title="Aniyomi logo" width="80"/>
-</a>
+<img src=".github/assets/logo.png" alt="(•⩊•)っ)3" width="112">
 
-# Aniyomi [App](#)
+# Baikal
 
-### Full-featured player and reader, based on ~~Tachiyomi~~ Mihon.
-Discover and watch anime, cartoons, series, and more – easier than ever on your Android device.
+### Anime and manga for Android, built for foldables, handhelds and customization
 
-[![Discord server](https://img.shields.io/discord/841701076242530374.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/F32UjdJZrR)
-[![GitHub downloads](https://img.shields.io/github/downloads/aniyomiorg/aniyomi/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/aniyomiorg/aniyomi/releases)
-
-[![CI](https://img.shields.io/github/actions/workflow/status/aniyomiorg/aniyomi/build_push.yml?labelColor=27303D)](https://github.com/aniyomiorg/aniyomi/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/aniyomiorg/aniyomi?labelColor=27303D&color=818cf8)](/LICENSE)
-[![Translation status](https://img.shields.io/weblate/progress/aniyomi?labelColor=27303D&color=946300)](https://hosted.weblate.org/engage/aniyomi/)
-
-## Download
-
-[![Aniyomi Stable](https://img.shields.io/github/release/aniyomiorg/aniyomi.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://github.com/aniyomiorg/aniyomi/releases)
-[![Aniyomi Preview](https://img.shields.io/github/v/release/aniyomiorg/aniyomi-preview.svg?maxAge=3600&label=Beta&labelColor=2c2c47&color=1c1c39)](https://github.com/aniyomiorg/aniyomi-preview/releases)
+[![Download](https://img.shields.io/badge/Download-latest-3E8ED0)](https://github.com/axiuhh/Baikal/releases/latest)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-3E8ED0)](LICENSE)
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/axiuhh)
 
 *Requires Android 8.0 or higher.*
 
+</div>
+
+Baikal is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi) that brings in the foldable-first manga reader from [Foldchiyomi](https://github.com/GarrettKK/Foldchiyomi), and adds full controller support, Chromecast streaming, smart mass migration and deep UI customization.
+
 ## Features
 
-<div align="left">
+- **Foldable-first reader (also great on standard phones).** A GPU-drawn reader with automatic two-page spreads when unfolded, a 3D page curl that follows your finger, speech-bubble zoom, and the option to show your current series' cover on the outer screen, with adjustable brightness.
+- **Full controller support.** Get around the whole app and control playback and reading with a gamepad or a gaming handheld's buttons, all rebindable.
+- **Chromecast.** Cast anime to your TV and use your device as the remote, with subtitles and their style, audio tracks, quality and episodes. You can lock your device or keep browsing the app while the TV plays.
+- **Smart "Migrate All".** When a source stops working, move every entry from it to another source at once. Baikal cross-references AniList to match English, romanized and Japanese titles. Entries with seasons are listed for you to move by hand.
+- **Deep customization.** Baikal has an Ice theme with frosted-glass effects out of the box, but it also lets you make your own custom themes, it features library covers that tilt in 3D under your finger, and a few sleek animations to choose from when selecting a series from your library.
+- **Continue and Completed.**
+  - **Continue:** You can see all of the media you're watching/reading at a glance, with your progress through the series, and jump right back in. Helpful when you're watching/reading multiple things at once.
+  - **Completed:** Have trouble finishing series? Baikal features a page showing all of the series you've completed and gives you a big gold star any time you do.
+- **Nerpa**, Baikal's seal mascot, lives in the library header. You can tap them to be brought back to whatever you were doing last.
+- **Aniyomi and Mihon compatible.** Restores backups from Aniyomi, Mihon and other Tachiyomi-family apps, and keeps categories, local files, extension repos and trackers (MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Simkl and Bangumi). Backups can also be copied to the cloud automatically.
 
-* Local reading and watching of content.
-* A configurable reader with multiple viewers, reading directions and other settings.
-* A configurable player built on mpv-android with multiple options and settings.
-* Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Simkl](https://simkl.com/), and [Bangumi](https://bgm.tv/) support.
-* Categories to organize your library.
-* Light and dark themes.
-* Schedule updating your library for new chapters/episodes.
-* Create backups locally to read/watch offline or to your desired cloud service.
-* Plus much more...
+## Download
 
-</div>
+1. Go to the [Releases](https://github.com/axiuhh/Baikal/releases/latest) page.
+2. Download the latest `.apk` for your device: `arm64-v8a` for almost every modern phone or handheld, or the plain `baikal-<version>.apk` (universal) if you're not sure.
+3. Install it on your Android device. Baikal installs alongside other apps of its kind rather than replacing them.
 
-## Contributing
+Baikal doesn't come with any extensions or content. Add extension repos under **Settings → Browse → Extension repos**.
 
-[Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
+## Disclaimer & Development Note
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+This is a personal project, I built for myself, that I decided to share publicly. Combining features from other apps I love, Foldchiyomi and Aniyomi, and adding some features of my own with AI coding assistance (Claude) to make the perfect all in one app for me. I hope a lot of other people like it too. I have done my best to test every feature extensively, but I'm just one person with limited hardware available to me, so your mileage may vary.
 
-Before reporting a new issue, take a look at the [FAQ](https://aniyomi.org/docs/faq/general), the [changelog](https://aniyomi.org/changelogs/) and the already opened [issues](https://github.com/aniyomiorg/aniyomi/issues); if you got any questions, join our [Discord server](https://discord.gg/F32UjdJZrR).
+* Please report any bugs or issues in **this repository's Issues tab**, not to the Aniyomi, Foldchiyomi, or Mihon teams.
+* Baikal has no affiliation with any content providers and hosts zero content.
 
-### Repositories
+## Credits
 
-[![aniyomiorg/aniyomi-website - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-website&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-website/)
-[![aniyomiorg/aniyomi-mpv-lib - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-mpv-lib&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-mpv-lib/)
+Baikal wouldn't be possible without the open-source projects it builds on:
 
-### Credits
+- **[Aniyomi](https://github.com/aniyomiorg/aniyomi)** (Apache-2.0): the app Baikal is built on, for anime and manga together.
+- **[Foldchiyomi](https://github.com/GarrettKK/Foldchiyomi)** by [GarrettKK](https://github.com/GarrettKK) (Apache-2.0): the WebGPU manga reader and its foldable two-page layout, which Baikal's reader is ported from.
+- **[webgpuviewer](https://github.com/mpreg-ca/webgpuviewer)** by mpreg (MIT): the GPU page viewer under the reader. Its license is in [`webgpuviewer/LICENSE`](webgpuviewer/LICENSE).
+- **[Mihon](https://github.com/mihonapp/mihon)** and **[Tachiyomi](https://github.com/tachiyomiorg/tachiyomi)** (Apache-2.0): the manga reader architecture all of these share.
+- **[mpv](https://mpv.io)**, which plays your anime, and every other library listed under **More → About → Open source licenses**.
+- The logo is drawn from the outlines of the [Noto Sans](https://fonts.google.com/noto) fonts (SIL Open Font License).
+- The waving seal on the About page is a GIF found on [Klipy](https://klipy.com/gifs/seal-wave-2); its original source is unknown. If it's yours, please open an issue.
 
-Thank you to all the people who have contributed!
+## License
 
-<a href="https://github.com/aniyomiorg/aniyomi/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=aniyomiorg/aniyomi" alt="Aniyomi app contributors" title="Aniyomi app contributors" width="800"/>
-</a>
+Baikal is licensed under the [Apache License 2.0](LICENSE). Code taken from other projects keeps its own license and copyright notices.
 
-### Disclaimer
+## Support
 
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
+If you enjoy Baikal and want to support ongoing maintenance, testing and future updates, you can leave a tip on Ko-fi:
 
-### License
-
-<pre>
-Copyright © 2015 Javier Tomás
-Copyright © 2024 Mihon Open Source Project
-Copyright © 2024 Aniyomi Open Source Project
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-</pre>
-
-</div>
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/axiuhh)

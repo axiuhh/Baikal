@@ -32,6 +32,7 @@ import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.view.WindowInsetsCompat
@@ -72,6 +73,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
 import eu.kanade.tachiyomi.ui.player.controls.components.IndexedSegment
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.hasGameController
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
@@ -79,6 +81,7 @@ import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.utils.AniSkipApi
+import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
 import eu.kanade.tachiyomi.ui.reader.SaveImageNotifier
@@ -99,7 +102,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -140,6 +145,7 @@ import java.io.InputStream
 import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.seconds
 
 class PlayerViewModelProviderFactory(
@@ -273,12 +279,55 @@ class PlayerViewModel @JvmOverloads constructor(
     private val _pausedState = MutableStateFlow<Boolean?>(false)
     val pausedState = _pausedState.asStateFlow()
 
-    private val _controlsShown = MutableStateFlow(!playerPreferences.hideControls().get())
+    // With a controller connected, an episode starts with the controls out of the way: the
+    // controller is on the video, and Select brings them up to get around.
+    private val _controlsShown = MutableStateFlow(
+        !playerPreferences.hideControls().get() && !activity.hasGameController(),
+    )
     val controlsShown = _controlsShown.asStateFlow()
     private val _seekBarShown = MutableStateFlow(!playerPreferences.hideControls().get())
     val seekBarShown = _seekBarShown.asStateFlow()
     private val _areControlsLocked = MutableStateFlow(false)
     val areControlsLocked = _areControlsLocked.asStateFlow()
+
+    // A controller getting around the player's buttons, rather than controlling the video.
+    private val _controllerNavigating = MutableStateFlow(false)
+    val controllerNavigating = _controllerNavigating.asStateFlow()
+
+    /** Shows the controls, and keeps them up, for a controller's d-pad to get around. */
+    fun startControllerNavigation() {
+        showControls()
+        _controllerNavigating.update { true }
+    }
+
+    /** Back to controlling the video: the controls go. */
+    fun stopControllerNavigation() {
+        _controllerNavigating.update { false }
+        hideControls()
+    }
+
+    /** Whether a sheet, panel or dialog is open over the video - the More sheet, say. */
+    fun isOverlayOpen(): Boolean = sheetShown.value != Sheets.None ||
+        panelShown.value != Panels.None ||
+        dialogShown.value != Dialogs.None
+
+    /** Closes whatever sheet, panel or dialog is open: a controller's B. */
+    fun closeOverlay() {
+        when {
+            // Closed outright: not every sheet listens for dismissSheet's animated close.
+            sheetShown.value != Sheets.None -> showSheet(Sheets.None)
+            panelShown.value != Panels.None -> showPanel(Panels.None)
+            dialogShown.value != Dialogs.None -> showDialog(Dialogs.None)
+        }
+    }
+
+    // The controller bindings, opened from the player.
+    private val _controllerBindingsShown = MutableStateFlow(false)
+    val controllerBindingsShown = _controllerBindingsShown.asStateFlow()
+
+    fun showControllerBindings(show: Boolean) {
+        _controllerBindingsShown.update { show }
+    }
 
     val playerUpdate = MutableStateFlow<PlayerUpdates>(PlayerUpdates.None)
     val isBrightnessSliderShown = MutableStateFlow(false)
@@ -482,11 +531,15 @@ class PlayerViewModel @JvmOverloads constructor(
         for (i in 0 until count) {
             val title = MPVLib.getPropertyString("chapter-list/$i/title")
             val time = MPVLib.getPropertyInt("chapter-list/$i/time")!!
+            // The file's own markers, typed by their titles, so an "Opening" gets a skip button.
+            val type = ChapterUtils.chapterTypeFromTitle(title)
             chapters.add(
                 IndexedSegment(
                     name = title,
                     start = time.toFloat(),
                     index = 0,
+                    chapterType = type,
+                    color = if (type == ChapterType.Other) Color.Unspecified else ChapterUtils.TYPED_CHAPTER_COLOR,
                 ),
             )
         }
@@ -495,6 +548,23 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun updateChapters(chapters: List<IndexedSegment>) {
         _chapters.update { _ -> chapters }
+        rememberIntroLength(chapters)
+    }
+
+    /**
+     * An episode whose opening is known - from the file's chapters or AniSkip - teaches the
+     * series its intro length, so the quick skip is right for episodes without either. Only
+     * where none is set: a length chosen by hand stands.
+     */
+    private fun rememberIntroLength(chapters: List<IndexedSegment>) {
+        val anime = currentAnime.value ?: return
+        if (anime.skipIntroDisable || anime.skipIntroLength > 0) return
+        val index = chapters.indexOfFirst { it.chapterType == ChapterType.Opening }
+        if (index == -1) return
+        val end = chapters.getOrNull(index + 1)?.start ?: return
+        val length = (end - chapters[index].start).roundToLong()
+        // An opening is a minute and a half, give or take; anything far off is a stray marker.
+        if (length in 30L..180L) setAnimeSkipIntroLength(length)
     }
 
     fun selectChapter(index: Int) {
@@ -1395,6 +1465,8 @@ class PlayerViewModel @JvmOverloads constructor(
                     hosterList.mapIndexed { hosterIdx, hoster ->
                         async {
                             val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
+                            // Left for another episode while they loaded: they're not this one's.
+                            ensureActive()
 
                             _hosterState.updateAt(hosterIdx, hosterState)
 
@@ -1440,7 +1512,8 @@ class PlayerViewModel @JvmOverloads constructor(
                                 )
                             }
 
-                            val video = (hosterState.value[hosterIdx] as HosterState.Ready).videoList[videoIdx]
+                            val video = (hosterState.value.getOrNull(hosterIdx) as? HosterState.Ready)
+                                ?.videoList?.getOrNull(videoIdx) ?: return@coroutineScope
 
                             loadVideo(source, video, hosterIdx, videoIdx)
                         }
@@ -1457,7 +1530,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private suspend fun loadVideo(source: AnimeSource?, video: Video, hosterIndex: Int, videoIndex: Int): Boolean {
-        val selectedHosterState = (_hosterState.value[hosterIndex] as? HosterState.Ready) ?: return false
+        val selectedHosterState = (_hosterState.value.getOrNull(hosterIndex) as? HosterState.Ready) ?: return false
         updateIsLoadingEpisode(true)
 
         val oldSelectedIndex = _selectedHosterVideoIndex.value
@@ -1477,6 +1550,8 @@ class PlayerViewModel @JvmOverloads constructor(
         } else {
             video
         }
+        // Left for another episode while it resolved: not this one's video.
+        currentCoroutineContext().ensureActive()
 
         if (resolvedVideo == null || resolvedVideo.videoUrl.isEmpty()) {
             if (currentVideo.value == null) {
@@ -1495,7 +1570,8 @@ class PlayerViewModel @JvmOverloads constructor(
                     }
                 }
 
-                val newVideo = (hosterState.value[newHosterIdx] as HosterState.Ready).videoList[newVideoIdx]
+                val newVideo = (hosterState.value.getOrNull(newHosterIdx) as? HosterState.Ready)
+                    ?.videoList?.getOrNull(newVideoIdx) ?: return false
 
                 return loadVideo(source, newVideo, newHosterIdx, newVideoIdx)
             } else {
@@ -1604,8 +1680,14 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Sets the [index]th of the list - where there is one. A source's videos can arrive late, for an
+     * episode since left (the list reset for the next): they're dropped then, not written past the
+     * end of the new list - which threw, and closed the player.
+     */
     private fun <T> MutableStateFlow<List<T>>.updateAt(index: Int, newValue: T) {
         this.update { values ->
+            if (index !in values.indices) return@update values
             values.toMutableList().apply {
                 this[index] = newValue
             }

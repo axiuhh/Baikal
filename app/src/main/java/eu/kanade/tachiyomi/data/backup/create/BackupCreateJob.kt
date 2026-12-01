@@ -52,6 +52,8 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
 
         return try {
             val location = BackupCreator(context, isAutoBackup).backup(uri, options)
+            // And to the cloud, where a file's been picked for it.
+            if (isAutoBackup) CloudBackupCopy.copy(context, location.toUri())
             if (!isAutoBackup) {
                 notifier.showBackupComplete(UniFile.fromUri(context, location.toUri())!!)
             }

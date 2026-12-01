@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.UpIcon
+import eu.kanade.presentation.library.components.NerpaSadFaces
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAdvancedScreen
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAudioScreen
@@ -244,7 +245,8 @@ private fun SearchResult(
         when {
             it == null -> {}
             it.isEmpty() -> {
-                EmptyScreen(stringResource(MR.strings.no_results_found))
+                // Nerpa, sad: nothing found.
+                EmptyScreen(stringResource(MR.strings.no_results_found), face = remember { NerpaSadFaces.random() })
             }
             else -> {
                 LazyColumn(

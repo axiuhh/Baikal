@@ -40,9 +40,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -74,7 +77,10 @@ import eu.kanade.presentation.entries.anime.components.NextEpisodeAiringListItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
+import eu.kanade.presentation.entries.components.JumpToBottomButton
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.entries.components.downIntoEntries
+import eu.kanade.presentation.entries.components.rememberJumpToBottom
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
@@ -87,6 +93,7 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.service.missingEntriesCount
@@ -122,6 +129,7 @@ fun AnimeScreen(
     onAddToLibraryClicked: () -> Unit,
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
+    onCrossTypeClicked: () -> Unit,
     onTrackingClicked: (() -> Unit)?,
 
     // For tags menu
@@ -194,6 +202,7 @@ fun AnimeScreen(
             onAddToLibraryClicked = onAddToLibraryClicked,
             onWebViewClicked = onWebViewClicked,
             onWebViewLongClicked = onWebViewLongClicked,
+            onCrossTypeClicked = onCrossTypeClicked,
             onTrackingClicked = onTrackingClicked,
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -239,6 +248,7 @@ fun AnimeScreen(
             onAddToLibraryClicked = onAddToLibraryClicked,
             onWebViewClicked = onWebViewClicked,
             onWebViewLongClicked = onWebViewLongClicked,
+            onCrossTypeClicked = onCrossTypeClicked,
             onTrackingClicked = onTrackingClicked,
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -288,6 +298,7 @@ private fun AnimeScreenSmallImpl(
     onAddToLibraryClicked: () -> Unit,
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
+    onCrossTypeClicked: () -> Unit,
     onTrackingClicked: (() -> Unit)?,
 
     // For tags menu
@@ -340,6 +351,13 @@ private fun AnimeScreenSmallImpl(
     val gridSize = remember(state.anime) { state.anime.seasonDisplayGridSize }
 
     val itemListState = rememberLazyGridState()
+    // For a controller: down from Start / Resume goes to the first episode.
+    val firstEntry = remember { FocusRequester() }
+    val lastEntry = remember { FocusRequester() }
+    val jumpToBottom = rememberJumpToBottom(
+        scrollToEnd = { itemListState.scrollToItem(itemListState.layoutInfo.totalItemsCount - 1) },
+        landOn = lastEntry,
+    )
 
     val seasons = remember(state) { state.processedSeasons }
     val episodes = remember(state) { state.processedEpisodes }
@@ -457,6 +475,15 @@ private fun AnimeScreenSmallImpl(
                         },
                         onClick = onContinueWatching,
                         expanded = itemListState.shouldExpandFAB(),
+                        modifier = Modifier.downIntoEntries(
+                            firstEntryIndex = {
+                                (itemListState.layoutInfo.totalItemsCount - listItem.size).takeIf {
+                                    listItem.isNotEmpty()
+                                }
+                            },
+                            scrollTo = { itemListState.animateScrollToItem(it) },
+                            firstEntry = firstEntry,
+                        ),
                     )
                 }
             },
@@ -510,6 +537,7 @@ private fun AnimeScreenSmallImpl(
                             onAddToLibraryClicked = onAddToLibraryClicked,
                             onWebViewClicked = onWebViewClicked,
                             onWebViewLongClicked = onWebViewLongClicked,
+                            onCrossTypeClicked = onCrossTypeClicked,
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
@@ -558,6 +586,13 @@ private fun AnimeScreenSmallImpl(
                             isManga = false,
                             fetchType = state.anime.fetchType,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                            trailing = if (state.anime.fetchType == FetchType.Episodes) {
+                                {
+                                    JumpToBottomButton(onClick = jumpToBottom)
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
 
@@ -617,6 +652,8 @@ private fun AnimeScreenSmallImpl(
                                 onEpisodeSelected = onEpisodeSelected,
                                 onEpisodeSwipe = onEpisodeSwipe,
                                 itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                firstEntry = firstEntry,
+                                lastEntry = lastEntry,
                             )
                         }
                     }
@@ -642,6 +679,7 @@ fun AnimeScreenLargeImpl(
     onAddToLibraryClicked: () -> Unit,
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
+    onCrossTypeClicked: () -> Unit,
     onTrackingClicked: (() -> Unit)?,
 
     // For tags menu
@@ -708,6 +746,13 @@ fun AnimeScreenLargeImpl(
     val gridSize = remember(state.anime) { state.anime.seasonDisplayGridSize }
 
     val itemListState = rememberLazyGridState()
+    // For a controller: down from Start / Resume goes to the first episode.
+    val firstEntry = remember { FocusRequester() }
+    val lastEntry = remember { FocusRequester() }
+    val jumpToBottom = rememberJumpToBottom(
+        scrollToEnd = { itemListState.scrollToItem(itemListState.layoutInfo.totalItemsCount - 1) },
+        landOn = lastEntry,
+    )
     val hasFilters = remember(state) {
         when (state.anime.fetchType) {
             FetchType.Seasons -> state.anime.seasonsFiltered()
@@ -799,6 +844,15 @@ fun AnimeScreenLargeImpl(
                         icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
                         onClick = onContinueWatching,
                         expanded = itemListState.shouldExpandFAB(),
+                        modifier = Modifier.downIntoEntries(
+                            firstEntryIndex = {
+                                (itemListState.layoutInfo.totalItemsCount - listItem.size).takeIf {
+                                    listItem.isNotEmpty()
+                                }
+                            },
+                            scrollTo = { itemListState.animateScrollToItem(it) },
+                            firstEntry = firstEntry,
+                        ),
                     )
                 }
             },
@@ -841,6 +895,7 @@ fun AnimeScreenLargeImpl(
                                 onAddToLibraryClicked = onAddToLibraryClicked,
                                 onWebViewClicked = onWebViewClicked,
                                 onWebViewLongClicked = onWebViewLongClicked,
+                                onCrossTypeClicked = onCrossTypeClicked,
                                 onTrackingClicked = onTrackingClicked,
                                 onEditIntervalClicked = onEditIntervalClicked,
                                 onEditCategory = onEditCategoryClicked,
@@ -892,6 +947,13 @@ fun AnimeScreenLargeImpl(
                                     isManga = false,
                                     fetchType = state.anime.fetchType,
                                     modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                    trailing = if (state.anime.fetchType == FetchType.Episodes) {
+                                        {
+                                            JumpToBottomButton(onClick = jumpToBottom)
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
 
@@ -950,6 +1012,8 @@ fun AnimeScreenLargeImpl(
                                         onEpisodeSelected = onEpisodeSelected,
                                         onEpisodeSwipe = onEpisodeSwipe,
                                         itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                        firstEntry = firstEntry,
+                                        lastEntry = lastEntry,
                                     )
                                 }
                             }
@@ -1056,7 +1120,12 @@ private fun LazyGridScope.sharedEpisodeItems(
     onEpisodeSelected: (EpisodeList.Item, Boolean, Boolean, Boolean) -> Unit,
     onEpisodeSwipe: (EpisodeList.Item, LibraryPreferences.EpisodeSwipeAction) -> Unit,
     itemModifier: Modifier = Modifier,
+    firstEntry: FocusRequester? = null,
+    lastEntry: FocusRequester? = null,
 ) {
+    // The first episode, for a controller to land on - and the last, for "Jump to bottom".
+    val firstEpisode = episodes.firstOrNull { it is EpisodeList.Item }
+    val lastEpisode = episodes.lastOrNull { it is EpisodeList.Item }
     items(
         items = episodes,
         key = { episodeItem ->
@@ -1130,7 +1199,21 @@ private fun LazyGridScope.sharedEpisodeItems(
                     onEpisodeSwipe = {
                         onEpisodeSwipe(episodeItem, it)
                     },
-                    modifier = itemModifier,
+                    modifier = itemModifier
+                        .then(
+                            if (firstEntry != null && episodeItem === firstEpisode) {
+                                Modifier.focusRequester(firstEntry)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(
+                            if (lastEntry != null && episodeItem === lastEpisode) {
+                                Modifier.focusRequester(lastEntry)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         }

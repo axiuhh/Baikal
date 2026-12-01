@@ -9,6 +9,14 @@ class BackupPreferences(
 
     fun backupInterval() = preferenceStore.getInt("backup_interval", 12)
 
+    /**
+     * A file somewhere else - Google Drive, Dropbox, a USB stick - that each automatic backup is also
+     * copied over, picked with the system's file picker; empty for none.
+     */
+    fun cloudCopyUri() = preferenceStore.getString("backup_cloud_copy_uri", "")
+
+    fun lastCloudCopyTimestamp() = preferenceStore.getLong(Preference.appStateKey("last_cloud_copy_timestamp"), 0L)
+
     fun lastAutoBackupTimestamp() = preferenceStore.getLong(Preference.appStateKey("last_auto_backup_timestamp"), 0L)
 
     fun backupFlags() = preferenceStore.getStringSet(

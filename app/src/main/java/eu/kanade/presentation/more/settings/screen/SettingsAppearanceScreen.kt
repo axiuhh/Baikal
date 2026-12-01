@@ -5,13 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.CoverCorners
+import eu.kanade.domain.ui.model.FrostLevel
+import eu.kanade.domain.ui.model.GridSpacing
 import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.domain.ui.model.SeriesTransition
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
@@ -45,6 +51,82 @@ object SettingsAppearanceScreen : SearchableSettings {
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
+            getBaikalEffectsGroup(uiPreferences = uiPreferences),
+            getLibraryLookGroup(uiPreferences = uiPreferences),
+        )
+    }
+
+    /** Frosted glass, tilting covers, and how a series opens: each its own switch, under a master one. */
+    @Composable
+    private fun getBaikalEffectsGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
+        val master by uiPreferences.baikalEffects().collectAsState()
+        val frostedIce by uiPreferences.frostedIce().collectAsState()
+        val libraryFrost by uiPreferences.libraryFrost().collectAsState()
+        return Preference.PreferenceGroup(
+            title = stringResource(AYMR.strings.pref_category_baikal_effects),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.baikalEffects(),
+                    title = stringResource(AYMR.strings.pref_baikal_effects),
+                    subtitle = stringResource(AYMR.strings.pref_baikal_effects_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.frostedIce(),
+                    title = stringResource(AYMR.strings.pref_frosted_ice),
+                    subtitle = stringResource(AYMR.strings.pref_frosted_ice_summary),
+                    enabled = master,
+                ),
+                // Light, normal, heavy: a slider of three stops.
+                Preference.PreferenceItem.SliderPreference(
+                    value = libraryFrost.ordinal,
+                    valueRange = 0..FrostLevel.entries.lastIndex,
+                    title = stringResource(AYMR.strings.pref_library_frost),
+                    subtitle = stringResource(libraryFrost.titleRes),
+                    enabled = master && frostedIce,
+                    onValueChanged = {
+                        uiPreferences.libraryFrost().set(FrostLevel.entries[it])
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.coverTilt(),
+                    title = stringResource(AYMR.strings.pref_cover_tilt),
+                    subtitle = stringResource(AYMR.strings.pref_cover_tilt_summary),
+                    enabled = master,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.seriesTransition(),
+                    entries = SeriesTransition.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_series_transition),
+                    enabled = master,
+                ),
+            ),
+        )
+    }
+
+    /** How the library's covers look: their corners and the space between them. */
+    @Composable
+    private fun getLibraryLookGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(AYMR.strings.pref_category_library_look),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.libraryCoverCorners(),
+                    entries = CoverCorners.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_cover_corners),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.libraryGridSpacing(),
+                    entries = GridSpacing.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_grid_spacing),
+                ),
+            ),
         )
     }
 

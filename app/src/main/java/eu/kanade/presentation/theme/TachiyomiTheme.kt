@@ -3,19 +3,29 @@ package eu.kanade.presentation.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.domain.ui.model.BaikalEffects
+import eu.kanade.domain.ui.model.CustomTheme
+import eu.kanade.domain.ui.model.LocalBaikalEffects
+import eu.kanade.domain.ui.model.SeriesTransition
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CloudflareColorScheme
 import eu.kanade.presentation.theme.colorscheme.CottoncandyColorScheme
+import eu.kanade.presentation.theme.colorscheme.CustomColorScheme
 import eu.kanade.presentation.theme.colorscheme.DoomColorScheme
 import eu.kanade.presentation.theme.colorscheme.GreenAppleColorScheme
+import eu.kanade.presentation.theme.colorscheme.IceColorScheme
 import eu.kanade.presentation.theme.colorscheme.LavenderColorScheme
 import eu.kanade.presentation.theme.colorscheme.MatrixColorScheme
 import eu.kanade.presentation.theme.colorscheme.MidnightDuskColorScheme
@@ -31,6 +41,8 @@ import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
+import tachiyomi.presentation.core.components.material.LocalFrostedIce
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -38,12 +50,42 @@ import uy.kohesive.injekt.api.get
 fun TachiyomiTheme(
     appTheme: AppTheme? = null,
     amoled: Boolean? = null,
+    /** For [AppTheme.CUSTOM]: which one - a preview, say. The one in use where null. */
+    customTheme: CustomTheme? = null,
+    /** Light or dark regardless of the system's, for a preview; the system's where null. */
+    darkPreview: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     val uiPreferences = Injekt.get<UiPreferences>()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme().get(),
         isAmoled = amoled ?: uiPreferences.themeDarkAmoled().get(),
+        customTheme = customTheme,
+        darkPreview = darkPreview,
+    ) {
+        BaikalEffectsProvider(uiPreferences, content)
+    }
+}
+
+/** Baikal's visual effects, followed live as they're switched in Settings > Appearance. */
+@Composable
+private fun BaikalEffectsProvider(uiPreferences: UiPreferences, content: @Composable () -> Unit) {
+    val master by uiPreferences.baikalEffects().collectAsState()
+    val frostedIce by uiPreferences.frostedIce().collectAsState()
+    val coverTilt by uiPreferences.coverTilt().collectAsState()
+    val transition by uiPreferences.seriesTransition().collectAsState()
+    val libraryFrost by uiPreferences.libraryFrost().collectAsState()
+    val effects = remember(master, frostedIce, coverTilt, transition, libraryFrost) {
+        BaikalEffects(
+            frostedIce = master && frostedIce,
+            coverTilt = master && coverTilt,
+            seriesTransition = if (master) transition else SeriesTransition.STANDARD,
+            libraryFrost = libraryFrost,
+        )
+    }
+    CompositionLocalProvider(
+        LocalBaikalEffects provides effects,
+        LocalFrostedIce provides effects.frostedIce,
         content = content,
     )
 }
@@ -53,18 +95,22 @@ fun TachiyomiPreviewTheme(
     appTheme: AppTheme = AppTheme.DEFAULT,
     isAmoled: Boolean = false,
     content: @Composable () -> Unit,
-) = BaseTachiyomiTheme(appTheme, isAmoled, content)
+) = BaseTachiyomiTheme(appTheme, isAmoled, content = content)
 
 @Composable
 private fun BaseTachiyomiTheme(
     appTheme: AppTheme,
     isAmoled: Boolean,
+    customTheme: CustomTheme? = null,
+    darkPreview: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = getThemeColorScheme(appTheme, isAmoled),
-        content = content,
-    )
+        colorScheme = getThemeColorScheme(appTheme, isAmoled, customTheme, darkPreview),
+    ) {
+        // Focus shows plainly - for a controller's d-pad, or a keyboard - over Material's faint default.
+        CompositionLocalProvider(LocalRippleConfiguration provides FocusVisibleRipple, content = content)
+    }
 }
 
 @Composable
@@ -72,18 +118,32 @@ private fun BaseTachiyomiTheme(
 private fun getThemeColorScheme(
     appTheme: AppTheme,
     isAmoled: Boolean,
+    customTheme: CustomTheme?,
+    darkPreview: Boolean?,
 ): ColorScheme {
     val uiPreferences = Injekt.get<UiPreferences>()
-    val colorScheme = if (appTheme == AppTheme.MONET) {
-        MonetColorScheme(LocalContext.current)
-    } else {
-        colorSchemes.getOrDefault(appTheme, TachiyomiColorScheme)
+    val colorScheme = when (appTheme) {
+        AppTheme.MONET -> MonetColorScheme(LocalContext.current)
+        // Someone's own - or Ice, should theirs have been deleted.
+        AppTheme.CUSTOM -> (customTheme ?: uiPreferences.selectedCustomTheme())
+            ?.let { CustomColorScheme.of(it) }
+            ?: IceColorScheme
+        else -> colorSchemes.getOrDefault(appTheme, TachiyomiColorScheme)
     }
     return colorScheme.getColorScheme(
-        isSystemInDarkTheme(),
+        darkPreview ?: isSystemInDarkTheme(),
         isAmoled,
     )
 }
+
+private val FocusVisibleRipple = RippleConfiguration(
+    rippleAlpha = RippleAlpha(
+        draggedAlpha = 0.16f,
+        focusedAlpha = 0.24f,
+        hoveredAlpha = 0.08f,
+        pressedAlpha = 0.1f,
+    ),
+)
 
 private const val RIPPLE_DRAGGED_ALPHA = .1f
 private const val RIPPLE_FOCUSED_ALPHA = .1f
@@ -114,6 +174,7 @@ private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.MOCHA to MochaColorScheme,
     AppTheme.SAPPHIRE to SapphireColorScheme,
     AppTheme.NORD to NordColorScheme,
+    AppTheme.ICE to IceColorScheme,
     AppTheme.STRAWBERRY_DAIQUIRI to StrawberryColorScheme,
     AppTheme.TAKO to TakoColorScheme,
     AppTheme.TEALTURQUOISE to TealTurqoiseColorScheme,

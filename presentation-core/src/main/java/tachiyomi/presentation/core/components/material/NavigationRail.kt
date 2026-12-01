@@ -35,10 +35,11 @@ fun NavigationRail(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     androidx.compose.material3.Surface(
-        color = containerColor,
+        // Inside a frosted Scaffold, the frost is its background.
+        color = frostedContainerColor(containerColor),
         contentColor = contentColor,
         modifier = modifier,
-        tonalElevation = 3.dp,
+        tonalElevation = if (LocalFrostedBar.current) 0.dp else 3.dp,
     ) {
         Column(
             Modifier

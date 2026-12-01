@@ -49,9 +49,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -72,6 +74,8 @@ import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
 import eu.kanade.tachiyomi.ui.player.controls.components.TextPlayerUpdate
 import eu.kanade.tachiyomi.ui.player.controls.components.ThumbnailPreview
 import eu.kanade.tachiyomi.ui.player.controls.components.VolumeSlider
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.PlayerControllerBindingsDialog
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.hasGameController
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -106,6 +110,38 @@ fun PlayerControls(
 
     val controlsShown by viewModel.controlsShown.collectAsState()
     val areControlsLocked by viewModel.areControlsLocked.collectAsState()
+    // A controller getting around the controls: they stay up, and the d-pad moves among them.
+    val controllerNavigating by viewModel.controllerNavigating.collectAsState()
+    val controllerBindingsShown by viewModel.controllerBindingsShown.collectAsState()
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(controllerNavigating) {
+        if (controllerNavigating) {
+            // Once they've come in: the first of them takes focus.
+            delay(150)
+            focusManager.moveFocus(FocusDirection.Next)
+        } else {
+            focusManager.clearFocus(force = true)
+        }
+    }
+    // Controls hidden some other way - a tap - and the controller's back on the video. Not when a
+    // sheet's taken their place: getting around goes on in it, and back to them after.
+    val sheetShownNow by viewModel.sheetShown.collectAsState()
+    val panelShownNow by viewModel.panelShown.collectAsState()
+    val dialogShownNow by viewModel.dialogShown.collectAsState()
+    val overlayOpen = sheetShownNow != Sheets.None || panelShownNow != Panels.None || dialogShownNow != Dialogs.None
+    LaunchedEffect(controlsShown, overlayOpen) {
+        if (!controlsShown && controllerNavigating && !overlayOpen) viewModel.stopControllerNavigation()
+    }
+    LaunchedEffect(overlayOpen) {
+        if (!overlayOpen && controllerNavigating) {
+            // Closed: back to the controls, the first of them focused once they've come in.
+            delay(200)
+            focusManager.moveFocus(FocusDirection.Next)
+        }
+    }
+    // The controller button shows with a controller around.
+    val context = LocalContext.current
+    val controllerConnected = remember(controlsShown, controllerNavigating) { context.hasGameController() }
     val seekBarShown by viewModel.seekBarShown.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isLoadingEpisode by viewModel.isLoadingEpisode.collectAsState()
@@ -136,8 +172,9 @@ fun PlayerControls(
         paused,
         isSeeking,
         resetControls,
+        controllerNavigating,
     ) {
-        if (controlsShown && !paused && !isSeeking) {
+        if (controlsShown && !paused && !isSeeking && !controllerNavigating) {
             delay(playerTimeToDisappear.toLong())
             viewModel.hideControls()
         }
@@ -153,6 +190,9 @@ fun PlayerControls(
         interactionSource = interactionSource,
     )
     DoubleTapToSeekOvals(doubleTapSeekAmount, seekText, interactionSource)
+    if (controllerBindingsShown) {
+        PlayerControllerBindingsDialog(onDismissRequest = { viewModel.showControllerBindings(false) })
+    }
     CompositionLocalProvider(
         LocalRippleConfiguration provides playerRippleConfiguration,
         LocalPlayerButtonsClickEvent provides { resetControls = !resetControls },
@@ -473,6 +513,8 @@ fun PlayerControls(
                         isEpisodeOnline = isEpisodeOnline,
                         onMoreClick = { viewModel.showSheet(Sheets.More) },
                         onMoreLongClick = { viewModel.showPanel(Panels.VideoFilters) },
+                        onControllerClick = { viewModel.showControllerBindings(true) }
+                            .takeIf { controllerConnected || controllerNavigating },
                     )
                 }
                 // Bottom right controls

@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
@@ -32,6 +34,9 @@ fun ReorderableCollectionItemScope.CategoryListItem(
     onHide: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The icon of the category's reading mode, and what tapping it does - manga categories only. */
+    readingModeIcon: Int? = null,
+    onReadingMode: (() -> Unit)? = null,
 ) {
     ElevatedCard(modifier = modifier) {
         Row(
@@ -56,6 +61,14 @@ fun ReorderableCollectionItemScope.CategoryListItem(
                 text = category.name,
                 modifier = Modifier.weight(1f),
             )
+            if (readingModeIcon != null && onReadingMode != null) {
+                IconButton(onClick = onReadingMode) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(readingModeIcon),
+                        contentDescription = stringResource(AYMR.strings.category_reading_mode),
+                    )
+                }
+            }
             IconButton(onClick = onRename) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,

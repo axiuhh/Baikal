@@ -13,6 +13,10 @@ class PlayerPreferences(
         false,
     )
     fun progressPreference() = preferenceStore.getFloat("pref_progress_preference", 0.85F)
+
+    /** While casting, the remote on the phone held in portrait - rather than turning with it. */
+    fun castPortraitLock() = preferenceStore.getBoolean("pref_cast_portrait_lock", false)
+
     fun defaultPlayerOrientationType() = preferenceStore.getEnum(
         "pref_default_player_orientation_type_key",
         PlayerOrientation.SensorLandscape,

@@ -1,13 +1,15 @@
-Discover and watch anime, cartoons, series, and more – easier than ever on your Android device.
+Watch anime and read manga, comics and webtoons from one library. (•⩊•)っ)3
 <h3>Features</h3>
 <ul>
-<li>Local reading and watching of content.</li>
-<li>A configurable reader with multiple viewers, reading directions and other settings.</li>
-<li>A configurable player built on mpv-android with multiple options and settings.</li>
-<li>Tracker support: MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Simkl, and Bangumi support.</li>
-<li>Categories to organize your library.</li>
-<li>Light and dark themes.</li>
-<li>Schedule updating your library for new chapters/episodes.</li>
-<li>Create backups locally to read/watch offline or to your desired cloud service.</li>
-<li>Plus much more...</li>
+<li>A full player built on mpv, with subtitles, audio tracks and custom buttons.</li>
+<li>Cast to a TV, with your phone as the remote.</li>
+<li>Two pages side by side on an unfolded foldable, and the cover on its cover screen.</li>
+<li>A page curl that follows your finger, and other page transitions.</li>
+<li>Bubble zoom: double-tap a speech bubble to read it enlarged.</li>
+<li>Continue and Completed: what you're partway through, and what you've finished.</li>
+<li>Full controller support, with buttons you can rebind.</li>
+<li>Migrate every entry of a source to another at once.</li>
+<li>Tracker support: MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Simkl and Bangumi.</li>
+<li>Categories, backups (with a copy to the cloud), downloads and local files.</li>
+<li>Ice, Baikal's own theme, plus custom themes and many more.</li>
 </ul>

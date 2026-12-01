@@ -16,6 +16,7 @@ import cafe.adriel.voyager.core.stack.StackEvent
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.transitions.ScreenTransitionContent
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.LocalBaikalEffects
 import eu.kanade.domain.ui.model.NavStyle
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -70,15 +71,18 @@ fun DefaultNavigatorScreenTransition(
     modifier: Modifier = Modifier,
 ) {
     val slideDistance = rememberSlideDistance()
+    // Baikal: how a series opens from its cover - Settings > Appearance > Baikal visual effects.
+    val seriesStyle = LocalBaikalEffects.current.seriesTransition
     ScreenTransition(
         navigator = navigator,
         transition = {
-            materialSharedAxisX(
+            seriesTransition(navigator, seriesStyle) ?: materialSharedAxisX(
                 forward = navigator.lastEvent != StackEvent.Pop,
                 slideDistance = slideDistance,
             )
         },
-        modifier = modifier,
+        modifier = modifier.recordTapOrigin(),
+        content = { screen -> SeriesTransitionContent(screen, navigator, seriesStyle) },
     )
 }
 

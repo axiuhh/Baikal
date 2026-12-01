@@ -81,3 +81,6 @@
 
 # XmlUtil
 -keep public enum nl.adaptivity.xmlutil.EventType { *; }
+
+# Chromecast: Google Cast finds its options provider by name, from the manifest.
+-keep class eu.kanade.tachiyomi.ui.player.cast.CastOptionsProvider { *; }

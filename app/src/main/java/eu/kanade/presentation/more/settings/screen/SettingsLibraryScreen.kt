@@ -150,6 +150,12 @@ object SettingsLibraryScreen : SearchableSettings {
                     preference = libraryPreferences.hideHiddenCategoriesSettings(),
                     title = stringResource(AYMR.strings.pref_category_hide_hidden),
                 ),
+                // Also in the library's own display options, under Tabs.
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.wrapCategories(),
+                    title = stringResource(AYMR.strings.action_display_wrap_categories),
+                    subtitle = stringResource(AYMR.strings.pref_wrap_categories_summary),
+                ),
             ),
         )
     }

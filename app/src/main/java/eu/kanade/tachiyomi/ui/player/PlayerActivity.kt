@@ -45,6 +45,9 @@ import android.view.View
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -68,26 +71,44 @@ import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.serialize
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import eu.kanade.tachiyomi.databinding.PlayerLayoutBinding
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.main.MainActivity
+import eu.kanade.tachiyomi.ui.player.cast.CastExtras
+import eu.kanade.tachiyomi.ui.player.cast.CastKey
+import eu.kanade.tachiyomi.ui.player.cast.CastQuality
+import eu.kanade.tachiyomi.ui.player.cast.CastState
+import eu.kanade.tachiyomi.ui.player.cast.CastingScreen
+import eu.kanade.tachiyomi.ui.player.cast.PlayerCast
+import eu.kanade.tachiyomi.ui.player.cast.castKeyFor
+import eu.kanade.tachiyomi.ui.player.cast.repeats
 import eu.kanade.tachiyomi.ui.player.controls.PlayerControls
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.hasGameController
+import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
+import eu.kanade.tachiyomi.util.system.GamepadKeys
 import eu.kanade.tachiyomi.util.system.powerManager
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -101,6 +122,7 @@ import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.custombuttons.model.CustomButton
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -112,6 +134,7 @@ import java.io.OutputStream
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.seconds
+import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 
 class PlayerActivity : BaseActivity() {
     private val viewModel by viewModels<PlayerViewModel>(factoryProducer = { PlayerViewModelProviderFactory(this) })
@@ -265,8 +288,11 @@ class PlayerActivity : BaseActivity() {
             }
             .launchIn(lifecycleScope)
 
+        followCasting()
+
         binding.controls.setContent {
             TachiyomiTheme {
+                val cast by PlayerCast.state.collectAsState()
                 PlayerControls(
                     viewModel = viewModel,
                     onBackPress = {
@@ -288,13 +314,119 @@ class PlayerActivity : BaseActivity() {
                         }
                     },
                 )
+                // Casting: the phone's the remote.
+                (cast as? CastState.Casting)?.let { casting ->
+                    val hosters by viewModel.hosterState.collectAsState()
+                    val selected by viewModel.selectedHosterVideoIndex.collectAsState()
+                    val hasPrevious by viewModel.hasPreviousEpisode.collectAsState()
+                    val hasNext by viewModel.hasNextEpisode.collectAsState()
+                    val portraitLocked by playerPreferences.castPortraitLock().collectPrefAsState()
+                    val anime by viewModel.currentAnime.collectAsState()
+                    val navigating by castNavigating.collectAsState()
+                    CastingScreen(
+                        state = casting,
+                        onStop = { PlayerCast.stop(this) },
+                        extras = CastExtras(
+                            // Every video the source has ready - each quality of each of its hosters.
+                            qualities = hosters.flatMapIndexed { h, hoster ->
+                                (hoster as? HosterState.Ready)?.videoList.orEmpty().mapIndexed { v, video ->
+                                    CastQuality(h, v, "${hoster.name} · ${video.videoTitle}", selected == Pair(h, v))
+                                }
+                            },
+                            // Loaded here (paused) and so cast, as any new video is.
+                            onQuality = { viewModel.onVideoClicked(it.hoster, it.video) },
+                            hasPrevious = hasPrevious,
+                            hasNext = hasNext,
+                            onPrevious = { viewModel.changeEpisode(previous = true) },
+                            onNext = { viewModel.changeEpisode(previous = false) },
+                            portraitLocked = portraitLocked,
+                            onPortraitLock = { playerPreferences.castPortraitLock().set(it) },
+                            cover = anime?.asAnimeCover(),
+                            seriesTitle = anime?.title,
+                            onBack = ::backToEpisodes,
+                            navigating = navigating,
+                            controllerConnected = remember(casting.device) { hasGameController() },
+                        ),
+                    )
+                }
             }
         }
 
         onNewIntent(this.intent)
     }
 
+    /**
+     * Casting to a TV (the player's cast button): the episode carries on there from where it was,
+     * paused here; each new episode goes there too; stop, and it carries on here from where the TV
+     * got to.
+     */
+    private fun followCasting() {
+        fun media(positionMs: Long): PlayerCast.Media? {
+            val video = viewModel.currentVideo.value ?: return null
+            return PlayerCast.Media(
+                video = video,
+                anime = viewModel.currentAnime.value,
+                episode = viewModel.currentEpisode.value,
+                source = viewModel.currentSource.value,
+                positionMs = positionMs,
+                subtitles = viewModel.selectedSubtitles.value.first.takeIf { it > 0 }?.let { sid ->
+                    viewModel.subtitleTracks.value.firstOrNull { it.id == sid }?.name
+                },
+            )
+        }
+        PlayerCast.attach(
+            context = this,
+            media = { media((viewModel.pos.value * 1000).toLong()) },
+            onStarted = {
+                viewModel.pause()
+                // Silent here while the TV plays, whatever starts the player up again.
+                MPVLib.setPropertyBoolean("mute", true)
+            },
+            onEnded = { positionMs ->
+                MPVLib.setPropertyBoolean("mute", false)
+                viewModel.seekTo((positionMs / 1000).toInt())
+                viewModel.unpause()
+            },
+        )
+        // Casting, the phone stays paused: a new episode or quality loading, or anything else, won't
+        // set it playing along under the TV.
+        combine(PlayerCast.state, viewModel.paused) { cast, paused -> cast is CastState.Casting && !paused }
+            .onEach { playingHere -> if (playingHere) viewModel.pause() }
+            .launchIn(lifecycleScope)
+        // The remote turns with the phone - portrait too - unless it's locked in portrait; casting
+        // over, the player's own orientation again.
+        combine(
+            PlayerCast.state.map { it is CastState.Casting }.distinctUntilChanged(),
+            playerPreferences.castPortraitLock().changes(),
+        ) { casting, locked -> casting to locked }
+            .onEach { (casting, locked) ->
+                if (casting) {
+                    requestedOrientation = castOrientation(locked)
+                } else if (wasCasting) {
+                    setupPlayerOrientation()
+                }
+                wasCasting = casting
+            }
+            .launchIn(lifecycleScope)
+        // A new episode while casting: to the TV, from its start.
+        // Opened again from the remote button while the TV plays this episode: it's left playing - not
+        // started over - for the first video; any picked after that goes to the TV.
+        var firstVideo = true
+        viewModel.currentVideo
+            .drop(1)
+            .onEach { video ->
+                if (video == null || !PlayerCast.isCasting) return@onEach
+                viewModel.pause()
+                val rejoining = firstVideo && PlayerCast.isOnTv(viewModel.currentEpisode.value?.id)
+                firstVideo = false
+                if (rejoining) return@onEach
+                media(0)?.let(PlayerCast::cast)
+            }
+            .launchIn(lifecycleScope)
+    }
+
     override fun onDestroy() {
+        PlayerCast.detach(this)
         player.isExiting = true
 
         httpServer?.stop()
@@ -788,7 +920,8 @@ class PlayerActivity : BaseActivity() {
         builder.setSourceRectHint(pipRect)
         player.videoH?.let {
             val height = it
-            val width = it * player.getVideoOutAspect()!!
+            // Not known yet - the video still loading, say: no aspect ratio to give.
+            val width = it * (player.getVideoOutAspect() ?: return@let)
             val rational = Rational(height, width.toInt()).toFloat()
             if (rational in 0.42..2.38) builder.setAspectRatio(Rational(width.toInt(), height))
         }
@@ -832,8 +965,67 @@ class PlayerActivity : BaseActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
     }
 
+    /** Getting around the casting remote's buttons with a controller. */
+    private val castNavigating = MutableStateFlow(false)
+
+    /**
+     * Out of the player to the series' episodes, the TV still playing: the rest of the app's free to
+     * look around, and the remote button brings this back.
+     */
+    private fun backToEpisodes() {
+        val animeId = viewModel.currentAnime.value?.id
+        if (animeId != null) {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .setAction(Constants.SHORTCUT_ANIME)
+                    .putExtra(Constants.ANIME_EXTRA, animeId)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+        }
+        finish()
+    }
+
+    /**
+     * A key while casting, before the screen gets it: a controller's the TV's remote, and only gets
+     * around the casting screen's buttons once Select's pressed - as in the player - so a stray
+     * press can't back out of it, or press one of its buttons, by mistake.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (PlayerCast.state.value !is CastState.Casting) return super.dispatchKeyEvent(event)
+        val navigating = castNavigating.value
+        val bound = GamepadKeys.playerActionFor(event.keyCode, navigating = navigating, controlsShown = true)
+        val key = castKeyFor(event.keyCode, navigating, bound) ?: return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && (event.repeatCount == 0 || key.repeats())) {
+            when (key) {
+                CastKey.PlayPause -> PlayerCast.playPause()
+                CastKey.SeekBack -> PlayerCast.seekBy(-10_000)
+                CastKey.SeekForward -> PlayerCast.seekBy(10_000)
+                CastKey.VolumeUp -> PlayerCast.changeVolume(up = true)
+                CastKey.VolumeDown -> PlayerCast.changeVolume(up = false)
+                CastKey.PreviousEpisode -> viewModel.changeEpisode(previous = true)
+                CastKey.NextEpisode -> viewModel.changeEpisode(previous = false)
+                CastKey.StartNavigating -> castNavigating.value = true
+                CastKey.StopNavigating -> castNavigating.value = false
+                CastKey.Ignore -> {}
+            }
+        }
+        return true
+    }
+
+    /** Whether the TV was playing, last heard: so the player's orientation's back when it stops. */
+    private var wasCasting = false
+
+    /** The remote's orientation while casting: held in portrait, or turning with the phone. */
+    private fun castOrientation(portraitLocked: Boolean): Int =
+        if (portraitLocked) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR
+
     private fun setupPlayerOrientation() {
         if (player.isExiting) return
+        // Casting: the remote's orientation, not the video's.
+        if (PlayerCast.state.value is CastState.Casting) {
+            requestedOrientation = castOrientation(playerPreferences.castPortraitLock().get())
+            return
+        }
         requestedOrientation = when (playerPreferences.defaultPlayerOrientationType().get()) {
             PlayerOrientation.Free -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
             PlayerOrientation.Video -> if ((player.getVideoOutAspect() ?: 0.0) > 1.0) {
@@ -852,6 +1044,44 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        // Casting: the TV's remote - see dispatchKeyEvent - and nothing for the video here.
+        if (PlayerCast.state.value is CastState.Casting) return super.onKeyDown(keyCode, event)
+        // A controller's buttons (see GamepadKeys and Settings > Controller).
+        // A sheet, panel or dialog open over the video - the More sheet - is got around like the
+        // controls are: the d-pad and A are for it, and B closes it.
+        val overlayOpen = viewModel.isOverlayOpen()
+        val navigating = viewModel.controllerNavigating.value || overlayOpen
+        GamepadKeys.playerActionFor(
+            keyCode = keyCode,
+            navigating = navigating,
+            controlsShown = viewModel.controlsShown.value,
+            overlayOpen = overlayOpen,
+        )?.let { action ->
+            if (event?.repeatCount == 0) {
+                when (action) {
+                    GamepadKeys.PlayerAction.PlayPause -> viewModel.pauseUnpause()
+                    GamepadKeys.PlayerAction.ToggleControls -> if (viewModel.controlsShown.value) {
+                        viewModel.hideControls()
+                    } else {
+                        viewModel.showControls()
+                    }
+                    GamepadKeys.PlayerAction.PreviousEpisode -> viewModel.changeEpisode(previous = true)
+                    GamepadKeys.PlayerAction.NextEpisode -> viewModel.changeEpisode(previous = false)
+                    GamepadKeys.PlayerAction.SeekBack -> viewModel.handleLeftDoubleTap()
+                    GamepadKeys.PlayerAction.SeekForward -> viewModel.handleRightDoubleTap()
+                    GamepadKeys.PlayerAction.StartNavigating -> viewModel.startControllerNavigation()
+                    GamepadKeys.PlayerAction.StopNavigating -> viewModel.stopControllerNavigation()
+                    GamepadKeys.PlayerAction.CloseOverlay -> viewModel.closeOverlay()
+                    // Out of the episode the usual way, as the back button does.
+                    GamepadKeys.PlayerAction.ExitPlayer -> onBackPressedDispatcher.onBackPressed()
+                    GamepadKeys.PlayerAction.Ignore -> {}
+                }
+            }
+            return true
+        }
+        // Getting around the controls: the d-pad moves focus and A presses what's focused - all
+        // Compose's and Android's own, nothing for the video.
+        if (navigating) return super.onKeyDown(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
                 viewModel.changeVolumeBy(1)
@@ -879,6 +1109,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (PlayerCast.state.value is CastState.Casting) return super.onKeyUp(keyCode, event)
         if (player.onKey(event!!)) return true
         return super.onKeyUp(keyCode, event)
     }

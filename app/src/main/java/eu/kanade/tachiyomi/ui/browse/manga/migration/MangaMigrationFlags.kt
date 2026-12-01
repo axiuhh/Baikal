@@ -75,6 +75,17 @@ object MangaMigrationFlags {
         return flags
     }
 
+    /**
+     * Every flag, for migrating a whole source at once: each one only acts on an entry it
+     * applies to, as a custom cover or downloads do.
+     */
+    fun getBulkFlags(defaultSelectedBitMap: Int): List<MangaMigrationFlag> = listOf(
+        MangaMigrationFlag.create(CHAPTERS, defaultSelectedBitMap, MR.strings.chapters),
+        MangaMigrationFlag.create(CATEGORIES, defaultSelectedBitMap, MR.strings.categories),
+        MangaMigrationFlag.create(CUSTOM_COVER, defaultSelectedBitMap, MR.strings.custom_cover),
+        MangaMigrationFlag.create(DELETE_DOWNLOADED, defaultSelectedBitMap, MR.strings.delete_downloaded),
+    )
+
     /** Returns a bit map of selected flags. */
     fun getSelectedFlagsBitMap(
         selectedFlags: List<Boolean>,

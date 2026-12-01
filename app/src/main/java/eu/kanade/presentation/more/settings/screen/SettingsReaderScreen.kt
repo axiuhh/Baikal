@@ -6,12 +6,14 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -31,14 +33,25 @@ object SettingsReaderScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val readerPref = remember { Injekt.get<ReaderPreferences>() }
+        val basePref = remember { Injekt.get<BasePreferences>() }
 
         return listOf(
+            Preference.PreferenceItem.SwitchPreference(
+                preference = basePref.highQualityRenderer(),
+                title = stringResource(AYMR.strings.pref_high_quality_renderer),
+                subtitle = stringResource(AYMR.strings.pref_high_quality_renderer_summary),
+            ),
             Preference.PreferenceItem.ListPreference(
                 preference = readerPref.defaultReadingMode(),
                 entries = ReadingMode.entries.drop(1)
                     .associate { it.flagValue to stringResource(it.stringRes) }
                     .toImmutableMap(),
                 title = stringResource(MR.strings.pref_viewer_type),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.askReadingMode(),
+                title = stringResource(AYMR.strings.pref_ask_reading_mode),
+                subtitle = stringResource(AYMR.strings.pref_ask_reading_mode_summary),
             ),
             Preference.PreferenceItem.ListPreference(
                 preference = readerPref.doubleTapAnimSpeed(),
@@ -217,10 +230,15 @@ object SettingsReaderScreen : SearchableSettings {
         val imageScaleType by imageScaleTypePref.collectAsState()
         val dualPageSplit by dualPageSplitPref.collectAsState()
         val rotateToFit by rotateToFitPref.collectAsState()
+        // The high quality renderer can't split or rotate wide pages, and has scale types of its own.
+        val webGpu by remember { Injekt.get<BasePreferences>() }.highQualityRenderer().collectAsState()
+        val bubbleZoom by readerPreferences.bubbleZoom().collectAsState()
+        val coverOnCoverScreen by readerPreferences.coverOnCoverScreen().collectAsState()
+        val coverBrightness by readerPreferences.coverScreenBrightness().collectAsState()
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pager_viewer),
-            preferenceItems = persistentListOf(
+            preferenceItems = listOfNotNull(
                 Preference.PreferenceItem.ListPreference(
                     preference = navModePref,
                     entries = ReaderPreferences.TapZones
@@ -245,8 +263,9 @@ object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.ListPreference(
                     preference = imageScaleTypePref,
                     entries = ReaderPreferences.ImageScaleType
-                        .mapIndexed { index, it -> index + 1 to stringResource(it) }
-                        .toMap()
+                        .mapIndexed { index, it -> index + 1 to it }
+                        .filter { (_, it) -> !webGpu || it in ReaderPreferences.ImageScaleTypeWebGpuViewer }
+                        .associate { (index, it) -> index to stringResource(it) }
                         .toImmutableMap(),
                     title = stringResource(MR.strings.pref_image_scale_type),
                 ),
@@ -273,19 +292,70 @@ object SettingsReaderScreen : SearchableSettings {
                     enabled = navMode != 5,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.pagerDoubleTapZoomEnabled(),
+                    title = stringResource(MR.strings.pref_double_tap_zoom),
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.bubbleZoom(),
+                    title = stringResource(AYMR.strings.pref_bubble_zoom),
+                    subtitle = stringResource(AYMR.strings.pref_bubble_zoom_summary),
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.bubbleZoomGesture(),
+                    entries = ReaderPreferences.BubbleZoomGesture.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_bubble_zoom_gesture),
+                    enabled = bubbleZoom,
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.panelZoom(),
+                    title = stringResource(AYMR.strings.pref_panel_zoom),
+                    subtitle = stringResource(AYMR.strings.pref_panel_zoom_summary),
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.pageTurnSound(),
+                    title = stringResource(AYMR.strings.pref_page_turn_sound),
+                    subtitle = stringResource(AYMR.strings.pref_page_turn_sound_summary),
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.coverOnCoverScreen(),
+                    title = stringResource(AYMR.strings.pref_cover_on_cover_screen),
+                    subtitle = stringResource(AYMR.strings.pref_cover_on_cover_screen_summary),
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    value = coverBrightness,
+                    valueRange = ReaderPreferences.COVER_SCREEN_DIMMEST..100,
+                    steps = 0,
+                    title = stringResource(AYMR.strings.pref_cover_screen_brightness),
+                    subtitle = "$coverBrightness%",
+                    enabled = coverOnCoverScreen,
+                    onValueChanged = {
+                        readerPreferences.coverScreenBrightness().set(it)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.dualPageView(),
+                    entries = ReaderPreferences.DualPageView.entries
+                        .associateWith { stringResource(it.titleRes) }
+                        .toImmutableMap(),
+                    title = stringResource(AYMR.strings.pref_dual_page_view),
+                ).takeIf { webGpu },
+                Preference.PreferenceItem.SwitchPreference(
                     preference = dualPageSplitPref,
                     title = stringResource(MR.strings.pref_dual_page_split),
                     onValueChanged = {
                         rotateToFitPref.set(false)
                         true
                     },
-                ),
+                ).takeIf { !webGpu },
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.dualPageInvertPaged(),
                     title = stringResource(MR.strings.pref_dual_page_invert),
                     subtitle = stringResource(MR.strings.pref_dual_page_invert_summary),
                     enabled = dualPageSplit,
-                ),
+                ).takeIf { !webGpu },
                 Preference.PreferenceItem.SwitchPreference(
                     preference = rotateToFitPref,
                     title = stringResource(MR.strings.pref_page_rotate),
@@ -293,13 +363,13 @@ object SettingsReaderScreen : SearchableSettings {
                         dualPageSplitPref.set(false)
                         true
                     },
-                ),
+                ).takeIf { !webGpu },
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.dualPageRotateToFitInvert(),
                     title = stringResource(MR.strings.pref_page_rotate_invert),
                     enabled = rotateToFit,
-                ),
-            ),
+                ).takeIf { !webGpu },
+            ).toImmutableList(),
         )
     }
 

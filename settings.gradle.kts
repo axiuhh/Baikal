@@ -35,6 +35,15 @@ dependencyResolutionManagement {
         mavenCentral()
         google()
         maven(url = "https://www.jitpack.io")
+        // androidx.webgpu isn't on Google's Maven yet, and the build its upstream serves was
+        // republished in place with a native library that no longer matched its classes. It is
+        // carried in-tree, pinned - see gradle/vendor/README.md.
+        exclusiveContent {
+            forRepository {
+                maven(url = rootDir.resolve("gradle/vendor"))
+            }
+            filter { includeGroup("androidx.webgpu") }
+        }
     }
 }
 
@@ -44,7 +53,7 @@ plugins {
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
-rootProject.name = "Aniyomi"
+rootProject.name = "Baikal"
 include(":app")
 include(":core-metadata")
 include(":core:archive")
@@ -58,3 +67,4 @@ include(":presentation-core")
 include(":presentation-widget")
 include(":source-api")
 include(":source-local")
+include(":webgpuviewer")

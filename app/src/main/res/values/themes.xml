@@ -259,6 +259,33 @@
         <item name="colorPrimaryInverse">@color/mocha_primaryInverse</item>
     </style>
 
+    <!--== Ice Theme (Baikal) ==-->
+    <style name="Theme.Tachiyomi.Ice">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/ice_primary</item>
+        <item name="colorOnPrimary">@color/ice_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/ice_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/ice_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/ice_secondary</item>
+        <item name="colorOnSecondary">@color/ice_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/ice_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/ice_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/ice_tertiary</item>
+        <item name="colorOnTertiary">@color/ice_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/ice_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/ice_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/ice_background</item>
+        <item name="colorOnBackground">@color/ice_onBackground</item>
+        <item name="colorSurface">@color/ice_surface</item>
+        <item name="colorOnSurface">@color/ice_onSurface</item>
+        <item name="colorSurfaceVariant">@color/ice_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/ice_onSurfaceVariant</item>
+        <item name="colorOutline">@color/ice_outline</item>
+        <item name="colorOnSurfaceInverse">@color/ice_inverseOnSurface</item>
+        <item name="colorSurfaceInverse">@color/ice_inverseSurface</item>
+        <item name="colorPrimaryInverse">@color/ice_inversePrimary</item>
+    </style>
+
     <!--== Strawberry Daiquiri Theme ==-->
     <style name="Theme.Tachiyomi.StrawberryDaiquiri">
         <!-- Theme Colors -->
@@ -658,7 +685,7 @@
 
     <!--== Splash Theme ==-->
     <style name="Theme.Tachiyomi.SplashScreen" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_tachi_splash</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_baikal_splash</item>
         <item name="windowSplashScreenBackground">@color/splash</item>
         <item name="postSplashScreenTheme">@style/Theme.Tachiyomi</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

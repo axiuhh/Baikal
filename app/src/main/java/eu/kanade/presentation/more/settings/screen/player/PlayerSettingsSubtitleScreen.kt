@@ -6,12 +6,12 @@ import androidx.compose.runtime.remember
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
+import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Locale
-import java.util.MissingResourceException
 
 object PlayerSettingsSubtitleScreen : SearchableSettings {
 
@@ -28,46 +28,16 @@ object PlayerSettingsSubtitleScreen : SearchableSettings {
         val blacklist = subtitlePreferences.subtitleBlacklist()
 
         return listOf(
-            Preference.PreferenceItem.EditTextInfoPreference(
+            // One main language, picked from a list - each series' own can still be changed in the
+            // player. Used when casting too.
+            Preference.PreferenceItem.ListPreference(
                 preference = langPref,
-                dialogSubtitle = stringResource(AYMR.strings.pref_player_subtitle_lang_info),
+                entries = subtitleLanguageEntries(
+                    current = langPref.get(),
+                    deviceDefault = stringResource(AYMR.strings.pref_subtitle_lang_device),
+                ).toImmutableMap(),
                 title = stringResource(AYMR.strings.pref_player_subtitle_lang),
-                validate = { pref ->
-                    val langs = pref.split(",").filter(String::isNotEmpty).map(String::trim)
-                    langs.forEach {
-                        try {
-                            val locale = Locale(it)
-                            if (locale.isO3Language == locale.language &&
-                                locale.language == locale.getDisplayName(Locale.ENGLISH)
-                            ) {
-                                throw MissingResourceException("", "", "")
-                            }
-                        } catch (_: MissingResourceException) {
-                            return@EditTextInfoPreference false
-                        }
-                    }
-
-                    true
-                },
-                errorMessage = { pref ->
-                    val langs = pref.split(",").filter(String::isNotEmpty).map(String::trim)
-                    langs.forEach {
-                        try {
-                            val locale = Locale(it)
-                            if (locale.isO3Language == locale.language &&
-                                locale.language == locale.getDisplayName(Locale.ENGLISH)
-                            ) {
-                                throw MissingResourceException("", "", "")
-                            }
-                        } catch (_: MissingResourceException) {
-                            return@EditTextInfoPreference stringResource(
-                                AYMR.strings.pref_player_subtitle_invalid_lang,
-                                it,
-                            )
-                        }
-                    }
-                    ""
-                },
+                subtitle = stringResource(AYMR.strings.pref_subtitle_lang_summary),
             ),
             Preference.PreferenceItem.EditTextInfoPreference(
                 preference = whitelist,
@@ -81,4 +51,24 @@ object PlayerSettingsSubtitleScreen : SearchableSettings {
             ),
         )
     }
+}
+
+/** The languages offered for subtitles, by code - the common ones, then the rest of the world's. */
+internal val SubtitleLanguages = listOf(
+    "en", "es", "pt", "fr", "de", "it", "ar", "ru", "ja", "ko", "zh", "id", "tr", "pl", "vi", "th", "hi",
+    "nl", "sv", "no", "da", "fi", "cs", "hu", "ro", "el", "he", "uk", "ms", "fil", "bn", "fa",
+)
+
+/**
+ * The language choices: the device's own first (none chosen), then each language by its English
+ * name in alphabetical order - and whatever was set before there was a list (a code not on it, or
+ * several), so it shows as it is rather than as nothing.
+ */
+internal fun subtitleLanguageEntries(current: String, deviceDefault: String): Map<String, String> {
+    fun name(code: String) = Locale.forLanguageTag(code.trim()).getDisplayLanguage(Locale.US).ifBlank { code }
+    val languages = SubtitleLanguages.associateWith(::name).entries.sortedBy { it.value }.associate { it.toPair() }
+    val earlier = current.takeIf { it.isNotBlank() && it !in languages }
+        ?.let { mapOf(it to it.split(",").filter(String::isNotBlank).joinToString(", ") { code -> name(code) }) }
+        .orEmpty()
+    return mapOf("" to deviceDefault) + earlier + languages
 }
