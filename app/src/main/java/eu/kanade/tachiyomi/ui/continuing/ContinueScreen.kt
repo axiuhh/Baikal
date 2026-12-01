@@ -221,7 +221,7 @@ internal fun ContinueList(
                 listOf(
                     ContinueFilter.ALL to AYMR.strings.continue_all,
                     ContinueFilter.ANIME to AYMR.strings.label_anime,
-                    ContinueFilter.MANGA to AYMR.strings.manga,
+                    ContinueFilter.MANGA to AYMR.strings.label_manga,
                 ).forEach { (filter, label) ->
                     FilterChip(
                         selected = state.filter == filter,

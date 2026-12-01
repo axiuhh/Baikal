@@ -2,6 +2,15 @@
 
 All notable changes to Baikal are documented here.
 
+## [1.0.1]
+
+### Fixed
+- The Manga filter on Continue and Completed, the Manga tab in Downloads and the Manga start
+  screen option said "Library entries" instead of "Manga".
+
+### Changed
+- Nerpa on the Completed page sits still instead of bobbing, and a little further in from the edge.
+
 ## [1.0.0]
 
 Baikal's first public release.

@@ -257,7 +257,7 @@ data object DownloadsTab : Tab {
                             onClick = { scope.launch { state.animateScrollToPage(1) } },
                             text = {
                                 TabText(
-                                    text = stringResource(AYMR.strings.manga),
+                                    text = stringResource(AYMR.strings.label_manga),
                                     badgeCount = mangaDownloadCount,
                                 )
                             },

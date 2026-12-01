@@ -29,6 +29,27 @@ Baikal is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi) that brings
 - **Nerpa**, Baikal's seal mascot, lives in the library header. You can tap them to be brought back to whatever you were doing last.
 - **Aniyomi and Mihon compatible.** Restores backups from Aniyomi, Mihon and other Tachiyomi-family apps, and keeps categories, local files, extension repos and trackers (MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Simkl and Bangumi). Backups can also be copied to the cloud automatically.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src=".github/assets/screenshots/library.webp" alt="The manga library, with Nerpa in a Santa hat"></td>
+    <td><img src=".github/assets/screenshots/casting.webp" alt="The casting remote"></td>
+  </tr>
+  <tr>
+    <td align="center">Library</td>
+    <td align="center">Casting remote</td>
+  </tr>
+  <tr>
+    <td><img src=".github/assets/screenshots/continue.webp" alt="The Continue page"></td>
+    <td><img src=".github/assets/screenshots/completed.webp" alt="The Completed page"></td>
+  </tr>
+  <tr>
+    <td align="center">Continue</td>
+    <td align="center">Completed</td>
+  </tr>
+</table>
+
 ## Download
 
 1. Go to the [Releases](https://github.com/axiuhh/Baikal/releases/latest) page.

@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.completed
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -40,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,7 +188,7 @@ internal fun CompletedList(
                 listOf(
                     CompletedFilter.ALL to AYMR.strings.continue_all,
                     CompletedFilter.ANIME to AYMR.strings.label_anime,
-                    CompletedFilter.MANGA to AYMR.strings.manga,
+                    CompletedFilter.MANGA to AYMR.strings.label_manga,
                 ).forEach { (filter, label) ->
                     FilterChip(
                         selected = state.filter == filter,
@@ -240,18 +238,13 @@ private fun CompletedSummary(state: CompletedScreenModel.State) {
 }
 
 /**
- * Nerpa, delighted, bobbing - and starry-eyed now and then. Both faces are laid out, one hidden, so
- * the space Nerpa takes is the same whichever is showing: nothing beside it moves as it changes.
+ * Nerpa, delighted - and starry-eyed now and then. It sits still, a little in from the edge. Both
+ * faces are laid out, one hidden, so the space Nerpa takes is the same whichever is showing: nothing
+ * beside it moves as it changes.
  */
 @Composable
 private fun HappyNerpa() {
     val transition = rememberInfiniteTransition(label = "nerpa")
-    val bob by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = -4f,
-        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
-        label = "bob",
-    )
     // Three beats: delighted, delighted, starry-eyed.
     val beat by transition.animateFloat(
         initialValue = 0f,
@@ -263,7 +256,7 @@ private fun HappyNerpa() {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .graphicsLayer { translationY = bob * density }
+            .padding(end = 12.dp)
             .testTag("completed_nerpa")
             .clearAndSetSemantics {},
     ) {
