@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.continuing
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,11 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -59,6 +65,7 @@ import eu.kanade.tachiyomi.ui.library.resumeManga
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.components.Badge
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -106,6 +113,7 @@ object ContinueScreen : Screen() {
                     title = stringResource(AYMR.strings.label_continue),
                     navigateUp = navigator::pop,
                     actions = {
+                        ContinueSortAction(newFirst = state.newFirst, onNewFirst = screenModel::setNewFirst)
                         if (state.items.isNotEmpty()) {
                             IconButton(onClick = { confirmClear = true }) {
                                 Icon(
@@ -199,6 +207,35 @@ object ContinueScreen : Screen() {
     }
 }
 
+/** Continue's order: most recently read or watched first, or those with something new first. */
+@Composable
+private fun ContinueSortAction(newFirst: Boolean, onNewFirst: (Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag("continue_sort")) {
+            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(AYMR.strings.continue_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                false to AYMR.strings.continue_sort_recent,
+                true to AYMR.strings.continue_sort_new,
+            ).forEach { (option, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        onNewFirst(option)
+                        open = false
+                    },
+                    trailingIcon = {
+                        if (newFirst == option) Icon(Icons.Outlined.Check, contentDescription = null)
+                    },
+                    modifier = Modifier.testTag(if (option) "continue_sort_new" else "continue_sort_recent"),
+                )
+            }
+        }
+    }
+}
+
 /** Nerpa, looking about: nothing on the go yet. */
 const val CONTINUE_EMPTY_FACE = "(•⩊•)っ)3 ?"
 
@@ -273,6 +310,18 @@ private fun ContinueRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (item.hasNew) {
+                // Something's come out since it was last read or watched.
+                Badge(
+                    text = stringResource(
+                        if (item.isAnime) AYMR.strings.continue_new_episode else AYMR.strings.continue_new_chapter,
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    textColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.testTag("continue_new"),
+                )
+            }
             Text(
                 text = stringResource(
                     if (item.isAnime) AYMR.strings.continue_progress_anime else AYMR.strings.continue_progress_manga,

@@ -31,6 +31,8 @@ data class ContinueItem(
     val total: Long,
     /** When it was last read or watched, in epoch milliseconds. */
     val lastActivity: Long,
+    /** A chapter or episode came out - came into the library - since it was last read or watched. */
+    val hasNew: Boolean = false,
 ) {
     val left: Long get() = (total - done).coerceAtLeast(0)
     val progress: Float get() = if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
@@ -42,6 +44,13 @@ enum class ContinueFilter { ALL, ANIME, MANGA }
 internal fun LibraryManga.isOnTheGo(): Boolean = (readCount > 0 || lastRead > 0) && unreadCount > 0
 
 internal fun LibraryAnime.isOnTheGo(): Boolean = (seenCount > 0 || lastSeen > 0) && unseenCount > 0
+
+/**
+ * Whether something's come out since the series was last read or watched: its newest chapter or
+ * episode came into the library after that - and there's still one to go.
+ */
+internal fun hasNewSince(fetchedAt: Long, lastActivity: Long, left: Long): Boolean =
+    left > 0 && lastActivity > 0 && fetchedAt > lastActivity
 
 /** How a series is kept in the hidden and excluded sets: its kind and id. */
 internal val ContinueItem.hiddenKey: String get() = shelfKey(isAnime, id)
@@ -75,6 +84,7 @@ internal fun continueItems(
             done = it.readCount,
             total = it.totalChapters,
             lastActivity = it.lastRead,
+            hasNew = hasNewSince(it.chapterFetchedAt, it.lastRead, it.unreadCount),
         )
     }
     val watching = anime.filter { it.isOnTheGo() }.distinctBy { it.id }.map {
@@ -86,6 +96,7 @@ internal fun continueItems(
             done = it.seenCount,
             total = it.totalCount,
             lastActivity = it.lastSeen,
+            hasNew = hasNewSince(it.episodeFetchedAt, it.lastSeen, it.unseenCount),
         )
     }
     return (reading + watching)
@@ -107,13 +118,15 @@ class ContinueScreenModel(
         val filter: ContinueFilter = ContinueFilter.ALL,
         /** Series kept off this page. */
         val excluded: ImmutableList<ShelfEntry> = persistentListOf(),
+        /** Those with something new first; otherwise, most recently read or watched first. */
+        val newFirst: Boolean = false,
     ) {
         val shown: List<ContinueItem>
             get() = when (filter) {
                 ContinueFilter.ALL -> items
                 ContinueFilter.ANIME -> items.filter { it.isAnime }
                 ContinueFilter.MANGA -> items.filterNot { it.isAnime }
-            }
+            }.let { shown -> if (newFirst) shown.sortedByDescending { it.hasNew } else shown }
     }
 
     init {
@@ -138,6 +151,15 @@ class ContinueScreenModel(
                     }
                 }
         }
+        screenModelScope.launch {
+            uiPreferences.continueNewFirst().changes().collect { newFirst ->
+                mutableState.update { it.copy(newFirst = newFirst) }
+            }
+        }
+    }
+
+    fun setNewFirst(newFirst: Boolean) {
+        uiPreferences.continueNewFirst().set(newFirst)
     }
 
     /**

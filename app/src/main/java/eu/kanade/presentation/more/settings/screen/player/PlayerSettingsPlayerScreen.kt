@@ -155,6 +155,16 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             title = stringResource(MR.strings.pref_category_display),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = playerPreferences.tabletopMode(),
+                    title = stringResource(AYMR.strings.pref_player_tabletop),
+                    subtitle = stringResource(AYMR.strings.pref_player_tabletop_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = playerPreferences.tabletopFrosted(),
+                    title = stringResource(AYMR.strings.pref_player_tabletop_frosted),
+                    subtitle = stringResource(AYMR.strings.pref_player_tabletop_frosted_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = fullScreen,
                     title = stringResource(AYMR.strings.pref_player_fullscreen),
                     enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,

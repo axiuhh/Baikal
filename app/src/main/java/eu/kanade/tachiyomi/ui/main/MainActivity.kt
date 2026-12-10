@@ -106,6 +106,7 @@ import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.cast.CastRemoteButton
+import eu.kanade.tachiyomi.ui.player.controls.BackToControlsButton
 import eu.kanade.tachiyomi.util.system.GamepadKeys
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
@@ -192,6 +193,9 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val isLaunch = savedInstanceState == null
+        // Opened from the player, to browse below it while the show plays on above: a second library,
+        // over the first, sharing the window with the player - not a fresh start of the app.
+        val belowPlayer = intent.getBooleanExtra(EXTRA_BELOW_PLAYER, false)
 
         // Prevent splash screen showing up on configuration changes
         val splashScreen = if (isLaunch) installSplashScreen() else null
@@ -201,7 +205,7 @@ class MainActivity : BaseActivity() {
         val didMigration = Migrator.awaitAndRelease()
 
         // Do not let the launcher create a new activity http://stackoverflow.com/questions/16283079
-        if (!isTaskRoot) {
+        if (!isTaskRoot && !belowPlayer) {
             finish()
             return
         }
@@ -248,7 +252,7 @@ class MainActivity : BaseActivity() {
                         handleIntentAction(intent, navigator)
 
                         // Reset Incognito Mode on relaunch
-                        preferences.incognitoMode().set(false)
+                        if (!belowPlayer) preferences.incognitoMode().set(false)
                     }
                 }
                 LaunchedEffect(navigator.lastItem) {
@@ -296,8 +300,13 @@ class MainActivity : BaseActivity() {
                                     .background(MaterialTheme.colorScheme.surfaceContainer),
                             )
                         }
-                        // Casting, and looking around: back to the remote.
-                        CastRemoteButton(Modifier.align(Alignment.BottomEnd))
+                        if (belowPlayer) {
+                            // Browsing below the player: back to its controls, the library closed.
+                            BackToControlsButton(onClick = ::finish, modifier = Modifier.align(Alignment.BottomEnd))
+                        } else {
+                            // Casting, and looking around: back to the remote.
+                            CastRemoteButton(Modifier.align(Alignment.BottomEnd))
+                        }
                     }
                 }
 
@@ -373,7 +382,7 @@ class MainActivity : BaseActivity() {
         }
         setSplashScreenExitAnimation(splashScreen)
 
-        if (isLaunch && libraryPreferences.autoClearItemCache().get()) {
+        if (isLaunch && !belowPlayer && libraryPreferences.autoClearItemCache().get()) {
             lifecycleScope.launchIO {
                 chapterCache.clear()
             }
@@ -640,6 +649,9 @@ class MainActivity : BaseActivity() {
     }
 
     companion object {
+        /** Opened below the player, sharing the window with it: see PlayerActivity. */
+        const val EXTRA_BELOW_PLAYER = "below_player"
+
         const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"
         const val INTENT_ANIMESEARCH = "eu.kanade.tachiyomi.ANIMESEARCH"
         const val INTENT_SEARCH_QUERY = "query"

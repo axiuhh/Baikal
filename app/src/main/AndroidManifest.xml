@@ -49,6 +49,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tachiyomi">
 
+        <!-- The player and the library side by side in one window: the show on top, playing on,
+             the library below it to browse. -->
+        <property
+            android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"
+            android:value="true" />
+
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"

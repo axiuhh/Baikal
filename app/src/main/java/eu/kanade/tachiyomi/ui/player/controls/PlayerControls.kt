@@ -31,8 +31,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -50,14 +52,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import dev.vivvvek.seeker.Segment
 import eu.kanade.presentation.more.settings.screen.player.custombutton.getButtons
 import eu.kanade.presentation.theme.playerRippleConfiguration
 import eu.kanade.tachiyomi.ui.player.Dialogs
@@ -66,6 +71,7 @@ import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.Sheets
+import eu.kanade.tachiyomi.ui.player.TabletopSplit
 import eu.kanade.tachiyomi.ui.player.VideoAspect
 import eu.kanade.tachiyomi.ui.player.controls.components.BrightnessOverlay
 import eu.kanade.tachiyomi.ui.player.controls.components.BrightnessSlider
@@ -77,14 +83,17 @@ import eu.kanade.tachiyomi.ui.player.controls.components.VolumeSlider
 import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.PlayerControllerBindingsDialog
 import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.hasGameController
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
+import eu.kanade.tachiyomi.ui.player.execute
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import `is`.xyz.mpv.MPVLib
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -100,6 +109,10 @@ fun PlayerControls(
     viewModel: PlayerViewModel,
     onBackPress: () -> Unit,
     modifier: Modifier = Modifier,
+    tabletop: TabletopSplit? = null,
+    splitByHand: Boolean = false,
+    onToggleSplit: (() -> Unit)? = null,
+    onBrowseLibrary: (() -> Unit)? = null,
 ) {
     val spacing = MaterialTheme.padding
     val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
@@ -109,16 +122,35 @@ fun PlayerControls(
     val interactionSource = remember { MutableInteractionSource() }
 
     val controlsShown by viewModel.controlsShown.collectAsState()
+    // Tabletop mode's look: as Settings has it, until its light switch says otherwise.
+    val frostedByDefault by playerPreferences.tabletopFrosted().collectAsState()
+    val lights = rememberSplitLights(frostedByDefault)
+    // Half folded, the controls are all on the bottom half, under the video: none go over it.
+    val overVideo = controlsShown && tabletop == null
+    val density = LocalDensity.current
+    val videoArea = if (tabletop != null) {
+        Modifier.fillMaxWidth().height(with(density) { tabletop.hingeTop.toDp() })
+    } else {
+        Modifier.fillMaxSize()
+    }
     val areControlsLocked by viewModel.areControlsLocked.collectAsState()
     // A controller getting around the controls: they stay up, and the d-pad moves among them.
     val controllerNavigating by viewModel.controllerNavigating.collectAsState()
     val controllerBindingsShown by viewModel.controllerBindingsShown.collectAsState()
     val focusManager = LocalFocusManager.current
+    // In tabletop mode, getting around starts - and comes back to - play/pause, in the middle of the
+    // controls on the bottom half.
+    val tabletopFocus = remember { FocusRequester() }
+    fun focusFirst() {
+        if (tabletop == null || runCatching { tabletopFocus.requestFocus() }.isFailure) {
+            focusManager.moveFocus(FocusDirection.Next)
+        }
+    }
     LaunchedEffect(controllerNavigating) {
         if (controllerNavigating) {
             // Once they've come in: the first of them takes focus.
             delay(150)
-            focusManager.moveFocus(FocusDirection.Next)
+            focusFirst()
         } else {
             focusManager.clearFocus(force = true)
         }
@@ -136,7 +168,7 @@ fun PlayerControls(
         if (!overlayOpen && controllerNavigating) {
             // Closed: back to the controls, the first of them focused once they've come in.
             delay(200)
-            focusManager.moveFocus(FocusDirection.Next)
+            focusFirst()
         }
     }
     // The controller button shows with a controller around.
@@ -181,15 +213,17 @@ fun PlayerControls(
     }
 
     val transparentOverlay by animateFloatAsState(
-        if (controlsShown && !areControlsLocked) .8f else 0f,
+        if (overVideo && !areControlsLocked) .8f else 0f,
         animationSpec = playerControlsExitAnimationSpec(),
         label = "controls_transparent_overlay",
     )
-    GestureHandler(
-        viewModel = viewModel,
-        interactionSource = interactionSource,
-    )
-    DoubleTapToSeekOvals(doubleTapSeekAmount, seekText, interactionSource)
+    Box(videoArea) {
+        GestureHandler(
+            viewModel = viewModel,
+            interactionSource = interactionSource,
+        )
+        DoubleTapToSeekOvals(doubleTapSeekAmount, seekText, interactionSource)
+    }
     if (controllerBindingsShown) {
         PlayerControllerBindingsDialog(onDismissRequest = { viewModel.showControllerBindings(false) })
     }
@@ -201,9 +235,28 @@ fun PlayerControls(
         CompositionLocalProvider(
             LocalLayoutDirection provides LayoutDirection.Ltr,
         ) {
+            // Tabletop mode's controls, on the bottom half - first, so what shows over the video (the
+            // volume and brightness sliders, say) is drawn over them, never under.
+            if (tabletop != null) {
+                TabletopDeck(
+                    viewModel = viewModel,
+                    frosted = lights.frosted,
+                    onLightSwitch = lights::flip,
+                    // Split, back's the library, on the bottom half - the show playing on above it.
+                    onBackPress = onBrowseLibrary ?: onBackPress,
+                    // Split by hand, the way back to full screen; half folded, unfolding is.
+                    onToggleSplit = onToggleSplit.takeIf { splitByHand },
+                    chapters = chapters,
+                    playFocus = tabletopFocus,
+                    controller = controllerConnected || controllerNavigating,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = with(density) { tabletop.hingeBottom.toDp() }),
+                )
+            }
             ConstraintLayout(
                 modifier = modifier
-                    .fillMaxSize()
+                    .then(videoArea)
                     .background(
                         Brush.verticalGradient(
                             Pair(0f, Color.Black),
@@ -375,7 +428,7 @@ fun PlayerControls(
                 }
                 AnimatedVisibility(
                     visible =
-                    (controlsShown && !areControlsLocked || gestureSeekAmount != null) ||
+                    (overVideo && !areControlsLocked || gestureSeekAmount != null) ||
                         isLoading ||
                         isLoadingEpisode,
                     enter = fadeIn(playerControlsEnterAnimationSpec()),
@@ -395,7 +448,7 @@ fun PlayerControls(
                         onSkipNext = { viewModel.changeEpisode(false) },
                         isLoading = isLoading,
                         isLoadingEpisode = isLoadingEpisode,
-                        controlsShown = controlsShown,
+                        controlsShown = overVideo,
                         areControlsLocked = areControlsLocked,
                         showLoadingCircle = showLoadingCircle,
                         paused = paused,
@@ -407,7 +460,7 @@ fun PlayerControls(
                 }
 
                 AnimatedVisibility(
-                    visible = (controlsShown || seekBarShown) && !areControlsLocked,
+                    visible = (overVideo || seekBarShown && tabletop == null) && !areControlsLocked,
                     enter = if (!reduceMotion) {
                         slideInVertically(playerControlsEnterAnimationSpec()) { it } +
                             fadeIn(playerControlsEnterAnimationSpec())
@@ -453,7 +506,7 @@ fun PlayerControls(
                 val mediaTitle by viewModel.mediaTitle.collectAsState()
                 val animeTitle by viewModel.animeTitle.collectAsState()
                 AnimatedVisibility(
-                    controlsShown && !areControlsLocked,
+                    overVideo && !areControlsLocked,
                     enter = if (!reduceMotion) {
                         slideInHorizontally(playerControlsEnterAnimationSpec()) { -it } +
                             fadeIn(playerControlsEnterAnimationSpec())
@@ -484,7 +537,7 @@ fun PlayerControls(
                 val autoPlayEnabled by playerPreferences.autoplayEnabled().collectAsState()
                 val isEpisodeOnline by viewModel.isEpisodeOnline.collectAsState()
                 AnimatedVisibility(
-                    controlsShown && !areControlsLocked,
+                    overVideo && !areControlsLocked,
                     enter = if (!reduceMotion) {
                         slideInHorizontally(playerControlsEnterAnimationSpec()) { it } +
                             fadeIn(playerControlsEnterAnimationSpec())
@@ -521,7 +574,7 @@ fun PlayerControls(
                 val skipIntroButton by viewModel.skipIntroText.collectAsState()
                 val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
                 AnimatedVisibility(
-                    controlsShown && !areControlsLocked,
+                    overVideo && !areControlsLocked,
                     enter = if (!reduceMotion) {
                         slideInHorizontally(playerControlsEnterAnimationSpec()) { it } +
                             fadeIn(playerControlsEnterAnimationSpec())
@@ -560,12 +613,13 @@ fun PlayerControls(
                                 },
                             )
                         },
+                        onSplitClick = onToggleSplit,
                     )
                 }
                 // Bottom left controls
                 val playbackSpeed by viewModel.playbackSpeed.collectAsState()
                 AnimatedVisibility(
-                    controlsShown && !areControlsLocked,
+                    overVideo && !areControlsLocked,
                     enter = if (!reduceMotion) {
                         slideInHorizontally(playerControlsEnterAnimationSpec()) { -it } +
                             fadeIn(playerControlsEnterAnimationSpec())
@@ -711,6 +765,137 @@ fun PlayerControls(
             brightness = currentBrightness,
         )
     }
+}
+
+/**
+ * Tabletop mode's bottom half, [TabletopControls], worked by [viewModel] - doing what the same
+ * buttons do over the video unfolded.
+ */
+@Composable
+private fun TabletopDeck(
+    viewModel: PlayerViewModel,
+    onBackPress: () -> Unit,
+    onToggleSplit: (() -> Unit)?,
+    frosted: Boolean,
+    onLightSwitch: () -> Unit,
+    chapters: ImmutableList<Segment>,
+    playFocus: FocusRequester,
+    controller: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
+    val gesturePreferences = remember { Injekt.get<GesturePreferences>() }
+    val activity = LocalContext.current as PlayerActivity
+
+    val animeTitle by viewModel.animeTitle.collectAsState()
+    val mediaTitle by viewModel.mediaTitle.collectAsState()
+    val paused by viewModel.paused.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val isLoadingEpisode by viewModel.isLoadingEpisode.collectAsState()
+    val hasPrevious by viewModel.hasPreviousEpisode.collectAsState()
+    val hasNext by viewModel.hasNextEpisode.collectAsState()
+    val locked by viewModel.areControlsLocked.collectAsState()
+    val skipSeconds by gesturePreferences.skipLengthPreference().collectAsState()
+    val anime by viewModel.currentAnime.collectAsState()
+    val playedSeconds by viewModel.pos.collectAsState()
+    val speed by viewModel.playbackSpeed.collectAsState()
+    val online by viewModel.isEpisodeOnline.collectAsState()
+    val aspectRatio by playerPreferences.aspectState().collectAsState()
+    val skipIntroText by viewModel.skipIntroText.collectAsState()
+    val customButton by viewModel.primaryButton.collectAsState()
+    val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
+
+    TabletopControls(
+        state = TabletopState(
+            animeTitle = animeTitle,
+            mediaTitle = mediaTitle,
+            cover = anime?.asAnimeCover(),
+            positionMs = (playedSeconds * 1000).toLong(),
+            paused = paused,
+            loading = isLoading || isLoadingEpisode,
+            hasPrevious = hasPrevious,
+            hasNext = hasNext,
+            skipSeconds = skipSeconds,
+            speed = speed,
+            locked = locked,
+            online = online,
+            pipAvailable = activity.isPipSupportedAndEnabled,
+            primaryText = skipIntroText ?: customButtonTitle.takeIf { customButton != null && it.isNotBlank() },
+            frosted = frosted,
+            controller = controller,
+        ),
+        actions = TabletopActions(
+            onBack = onBackPress,
+            onTitleClick = { viewModel.showEpisodeListDialog() },
+            onPlayPause = viewModel::pauseUnpause,
+            onSkipBack = viewModel::leftSeek,
+            onSkipAhead = viewModel::rightSeek,
+            onPrevious = { viewModel.changeEpisode(true) },
+            onNext = { viewModel.changeEpisode(false) },
+            onUnlock = viewModel::unlockControls,
+            onSubtitles = { viewModel.showSheet(Sheets.SubtitleTracks) },
+            onSubtitleSettings = { viewModel.showPanel(Panels.SubtitleSettings) },
+            onAudio = { viewModel.showSheet(Sheets.AudioTracks) },
+            onAudioDelay = { viewModel.showPanel(Panels.AudioDelay) },
+            onQuality = { viewModel.showSheet(Sheets.QualityTracks) },
+            onSpeed = { viewModel.showSheet(Sheets.PlaybackSpeed) },
+            onAspect = {
+                viewModel.changeVideoAspect(
+                    when (aspectRatio) {
+                        VideoAspect.Fit -> VideoAspect.Stretch
+                        VideoAspect.Stretch -> VideoAspect.Crop
+                        VideoAspect.Crop -> VideoAspect.Fit
+                    },
+                )
+            },
+            onMore = { viewModel.showSheet(Sheets.More) },
+            onMoreLong = { viewModel.showPanel(Panels.VideoFilters) },
+            onPip = {
+                if (!viewModel.isLoadingEpisode.value) {
+                    activity.enterPictureInPictureMode(activity.createPipParams())
+                }
+            },
+            onPrimary = {
+                if (skipIntroText != null) viewModel.onSkipIntro() else customButton?.execute()
+            },
+            onFullScreen = onToggleSplit,
+            onLightSwitch = onLightSwitch,
+            onControllerBindings = { viewModel.showControllerBindings(true) },
+        ),
+        seekbar = {
+            val position by viewModel.pos.collectAsState()
+            val seekPosition by viewModel.seekPosition.collectAsState()
+            val isSeeking by viewModel.isSeeking.collectAsState()
+            val duration by viewModel.duration.collectAsState()
+            val gestureSeekAmount by viewModel.gestureSeekAmount.collectAsState()
+            val readAhead by viewModel.readAhead.collectAsState()
+            val invertDuration by playerPreferences.invertDuration().collectAsState()
+            val preciseSeeking by gesturePreferences.playerSmoothSeek().collectAsState()
+            SeekbarWithTimers(
+                playerPosition = position,
+                seekPosition = seekPosition,
+                isGestureSeeking = gestureSeekAmount != null,
+                isSeeking = isSeeking,
+                duration = duration,
+                readAheadValue = readAhead,
+                onValueChange = {
+                    viewModel.updateSeekPos(it)
+                    viewModel.updateIsSeeking(true)
+                },
+                onValueChangeFinished = {
+                    viewModel.updatePlayBackPos(it)
+                    viewModel.updateIsSeeking(false)
+                    viewModel.seekTo(it.toInt(), preciseSeeking)
+                },
+                timersInverted = Pair(false, invertDuration),
+                durationTimerOnCLick = { playerPreferences.invertDuration().set(!invertDuration) },
+                positionTimerOnClick = {},
+                chapters = chapters,
+            )
+        },
+        modifier = modifier,
+        playFocus = playFocus,
+    )
 }
 
 fun <T> playerControlsExitAnimationSpec(): FiniteAnimationSpec<T> = tween(

@@ -27,6 +27,8 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.TachiyomiTheme
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,7 +54,15 @@ class ContinueTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun manga(id: Long, title: String, read: Long, total: Long, lastRead: Long, category: Long = 0) =
+    private fun manga(
+        id: Long,
+        title: String,
+        read: Long,
+        total: Long,
+        lastRead: Long,
+        category: Long = 0,
+        fetchedAt: Long = 0,
+    ) =
         LibraryManga(
             manga = Manga.create().copy(id = id, title = title),
             category = category,
@@ -60,21 +70,22 @@ class ContinueTest {
             readCount = read,
             bookmarkCount = 0,
             latestUpload = 0,
-            chapterFetchedAt = 0,
+            chapterFetchedAt = fetchedAt,
             lastRead = lastRead,
         )
 
-    private fun anime(id: Long, title: String, seen: Long, total: Long, lastSeen: Long) = LibraryAnime(
-        anime = Anime.create().copy(id = id, title = title),
-        category = 0,
-        totalCount = total,
-        seenCount = seen,
-        bookmarkCount = 0,
-        fillermarkCount = 0,
-        latestUpload = 0,
-        episodeFetchedAt = 0,
-        lastSeen = lastSeen,
-    )
+    private fun anime(id: Long, title: String, seen: Long, total: Long, lastSeen: Long, fetchedAt: Long = 0) =
+        LibraryAnime(
+            anime = Anime.create().copy(id = id, title = title),
+            category = 0,
+            totalCount = total,
+            seenCount = seen,
+            bookmarkCount = 0,
+            fillermarkCount = 0,
+            latestUpload = 0,
+            episodeFetchedAt = fetchedAt,
+            lastSeen = lastSeen,
+        )
 
     private val library = listOf(
         manga(1, "Started manga", read = 3, total = 10, lastRead = 100),
@@ -96,6 +107,49 @@ class ContinueTest {
         assertEquals(listOf("Watching", "Started manga", "Just opened"), items.map { it.title })
         assertEquals(7L, items[1].left)
         assertEquals(0.3f, items[1].progress, 0.001f)
+    }
+
+    @Test
+    fun `something out since last read or watched is new`() {
+        val items = continueItems(
+            listOf(
+                // Chapters came in after it was last read.
+                manga(1, "New chapters", read = 3, total = 10, lastRead = 100, fetchedAt = 200),
+                // All in before it was last read.
+                manga(2, "Nothing new", read = 3, total = 10, lastRead = 300, fetchedAt = 200),
+            ),
+            listOf(
+                anime(10, "New episode", seen = 5, total = 12, lastSeen = 50, fetchedAt = 400),
+                anime(11, "Same as ever", seen = 5, total = 12, lastSeen = 500, fetchedAt = 400),
+            ),
+        ).associateBy { it.title }
+        assertTrue(items.getValue("New chapters").hasNew)
+        assertFalse(items.getValue("Nothing new").hasNew)
+        assertTrue(items.getValue("New episode").hasNew)
+        assertFalse(items.getValue("Same as ever").hasNew)
+        // Nothing left to read: nothing new to it.
+        assertFalse(hasNewSince(fetchedAt = 200, lastActivity = 100, left = 0))
+    }
+
+    @Test
+    fun `new ones are marked, and can come first`() {
+        Injekt.addSingleton(UiPreferences(InMemoryPreferenceStore()))
+        val items = continueItems(
+            listOf(manga(1, "Older but new", read = 3, total = 10, lastRead = 100, fetchedAt = 200)),
+            listOf(anime(10, "Recent", seen = 5, total = 12, lastSeen = 900, fetchedAt = 400)),
+        ).toImmutableList()
+        val recent = ContinueScreenModel.State(loading = false, items = items)
+        assertEquals(listOf("Recent", "Older but new"), recent.shown.map { it.title })
+        val newFirst = recent.copy(newFirst = true)
+        assertEquals(listOf("Older but new", "Recent"), newFirst.shown.map { it.title })
+
+        compose.setContent {
+            TachiyomiTheme {
+                ContinueList(state = newFirst, padding = PaddingValues(), onFilter = {}, onOpen = {}, onResume = {})
+            }
+        }
+        compose.onAllNodesWithTag("continue_new", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("New chapter").assertExists()
     }
 
     @Test

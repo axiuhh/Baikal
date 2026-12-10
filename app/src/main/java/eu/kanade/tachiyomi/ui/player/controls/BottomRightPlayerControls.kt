@@ -20,14 +20,19 @@ package eu.kanade.tachiyomi.ui.player.controls
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.HorizontalSplit
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import eu.kanade.tachiyomi.ui.player.controls.components.FilledControlsButton
 import eu.kanade.tachiyomi.ui.player.execute
 import eu.kanade.tachiyomi.ui.player.executeLongPress
 import tachiyomi.domain.custombuttons.model.CustomButton
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun BottomRightPlayerControls(
@@ -39,6 +44,8 @@ fun BottomRightPlayerControls(
     onAspectClick: () -> Unit,
     onPipClick: () -> Unit,
     modifier: Modifier = Modifier,
+    split: Boolean = false,
+    onSplitClick: (() -> Unit)? = null,
 ) {
     Row(modifier) {
         if (skipIntroButton != null) {
@@ -52,6 +59,16 @@ fun BottomRightPlayerControls(
                 text = customButtonTitle,
                 onClick = customButton::execute,
                 onLongClick = customButton::executeLongPress,
+            )
+        }
+
+        // Tabletop mode: the video on the top half, the controls on the bottom half - and back.
+        if (onSplitClick != null) {
+            ControlsButton(
+                if (split) Icons.Default.Fullscreen else Icons.Default.HorizontalSplit,
+                onClick = onSplitClick,
+                title = stringResource(if (split) AYMR.strings.tabletop_full_screen else AYMR.strings.tabletop_mode),
+                modifier = Modifier.testTag("player_split"),
             )
         }
 

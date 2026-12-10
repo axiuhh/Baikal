@@ -25,6 +25,7 @@ package eu.kanade.tachiyomi.ui.player
 import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -42,6 +43,7 @@ import android.os.Bundle
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -55,11 +57,23 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
+import androidx.window.embedding.ActivityEmbeddingController
+import androidx.window.embedding.EmbeddingAspectRatio
+import androidx.window.embedding.RuleController
+import androidx.window.embedding.SplitAttributes
+import androidx.window.embedding.SplitController
+import androidx.window.embedding.SplitPairFilter
+import androidx.window.embedding.SplitPairRule
+import androidx.window.embedding.SplitRule
+import androidx.window.layout.WindowInfoTracker
 import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
@@ -104,12 +118,14 @@ import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -215,6 +231,9 @@ class PlayerActivity : BaseActivity() {
             finish()
             return
         }
+        // The episode already on - picked again from the library below the player, say: it plays on
+        // where it is, rather than loading over again from the start of its stream.
+        if (isAlreadyPlaying(animeId, episodeId, hostList)) return
         NotificationReceiver.dismissNotification(
             this,
             animeId.hashCode(),
@@ -289,12 +308,19 @@ class PlayerActivity : BaseActivity() {
             .launchIn(lifecycleScope)
 
         followCasting()
+        followPosture()
 
         binding.controls.setContent {
             TachiyomiTheme {
                 val cast by PlayerCast.state.collectAsState()
+                val split by tabletop.collectAsState()
+                val byHand by splitByHand.collectAsState()
                 PlayerControls(
                     viewModel = viewModel,
+                    tabletop = split,
+                    splitByHand = byHand && foldSplit.value == null,
+                    onToggleSplit = { splitByHand.value = !splitByHand.value },
+                    onBrowseLibrary = ::browseLibraryBelow,
                     onBackPress = {
                         if (isPipSupportedAndEnabled && player.paused == false && playerPreferences.pipOnExit().get()) {
                             enterPictureInPictureMode(createPipParams())
@@ -354,6 +380,142 @@ class PlayerActivity : BaseActivity() {
 
         onNewIntent(this.intent)
     }
+
+    /** Half folded like a laptop, where the fold runs across the player; null otherwise. */
+    private val foldSplit = MutableStateFlow<TabletopSplit?>(null)
+
+    /** Tabletop mode turned on with the player's button: the video on the top half, whatever the fold. */
+    private val splitByHand = MutableStateFlow(false)
+
+    /** The player's height, in pixels: split by hand, it's split in the middle of it. */
+    private val playerHeight = MutableStateFlow(0)
+
+    private val inPip = MutableStateFlow(false)
+
+    /** Sharing the window with the library, below: the video fills the top, the controls over it. */
+    private val besideLibrary = MutableStateFlow(false)
+
+    /** The library's on its way in below: the show plays on as it comes. */
+    private var openingLibraryBelow = false
+
+    /**
+     * Where the player is split - the video above, the controls below - or null for the video over
+     * the whole screen. At the fold when half folded; in the middle when split with the button; never
+     * in picture-in-picture.
+     */
+    private val tabletop by lazy {
+        combine(foldSplit, splitByHand, playerHeight, inPip, besideLibrary) { fold, byHand, height, pip, beside ->
+            when {
+                pip || beside -> null
+                fold != null -> fold
+                byHand && height > 0 -> TabletopSplit(hingeTop = height / 2, hingeBottom = height / 2)
+                else -> null
+            }
+        }.stateIn(lifecycleScope, SharingStarted.Eagerly, null)
+    }
+
+    /**
+     * Half folded like a laptop - and [PlayerPreferences.tabletopMode] on - or split with the player's
+     * button, the video goes on the top half and the controls on the bottom half (they follow
+     * [tabletop]). Opened out flat, folded like a book, or the button again, and it fills the screen.
+     */
+    private fun followPosture() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(
+                    WindowInfoTracker.getOrCreate(this@PlayerActivity).windowLayoutInfo(this@PlayerActivity),
+                    playerPreferences.tabletopMode().changes(),
+                ) { layout, enabled ->
+                    if (enabled) tabletopSplit(layout.displayFeatures) else null
+                }.collect { foldSplit.value = it }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                SplitController.getInstance(this@PlayerActivity).splitInfoList(this@PlayerActivity).collect {
+                    besideLibrary.value = it.isNotEmpty()
+                    if (it.isNotEmpty()) openingLibraryBelow = false
+                }
+            }
+        }
+        binding.root.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            playerHeight.value = view.height
+        }
+        tabletop
+            .onEach { split ->
+                binding.player.updateLayoutParams {
+                    height = split?.hingeTop ?: ViewGroup.LayoutParams.MATCH_PARENT
+                }
+            }
+            .launchIn(lifecycleScope)
+    }
+
+    private fun isAlreadyPlaying(animeId: Long, episodeId: Long, hostList: String): Boolean =
+        hostList.isEmpty() &&
+            viewModel.currentAnime.value?.id == animeId &&
+            viewModel.currentEpisode.value?.id == episodeId &&
+            viewModel.currentVideo.value != null
+
+    private fun isBesideLibrary(): Boolean =
+        besideLibrary.value || ActivityEmbeddingController.getInstance(this).isActivityEmbedded(this)
+
+    /**
+     * Back, split: the library, in the bottom half of the window - the player stays on the top half,
+     * the show playing on. Where the phone can't share its window so, the show goes on in its own
+     * little window (picture-in-picture) over the library instead.
+     */
+    private fun browseLibraryBelow() {
+        if (SplitController.getInstance(this).splitSupportStatus !=
+            SplitController.SplitSupportStatus.SPLIT_AVAILABLE
+        ) {
+            if (isPipSupportedAndEnabled) enterPictureInPictureMode(createPipParams()) else finish()
+            return
+        }
+        // Split where the player's split now - at the fold, or in the middle.
+        val share = tabletop.value
+            ?.let { it.hingeTop.toFloat() / binding.root.height.coerceAtLeast(1) }
+            ?.takeIf { it in 0.2f..0.8f }
+            ?: 0.5f
+        RuleController.getInstance(this).addRule(libraryBelowRule(share))
+        openingLibraryBelow = true
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .setAction(Constants.SHORTCUT_ANIMELIB)
+                .putExtra(MainActivity.EXTRA_BELOW_PLAYER, true),
+        )
+    }
+
+    /**
+     * The player over the library opened from it: the player on the top [share] of the window, the
+     * library below, whatever the window's size or shape. Closing the player closes that library
+     * with it (the one under the player's still there); closing the library gives the player the
+     * whole window back.
+     */
+    private fun libraryBelowRule(share: Float) = SplitPairRule.Builder(
+        setOf(
+            SplitPairFilter(
+                ComponentName(this, PlayerActivity::class.java),
+                ComponentName(this, MainActivity::class.java),
+                Constants.SHORTCUT_ANIMELIB,
+            ),
+        ),
+    )
+        .setDefaultSplitAttributes(
+            SplitAttributes.Builder()
+                .setSplitType(SplitAttributes.SplitType.ratio(share))
+                .setLayoutDirection(SplitAttributes.LayoutDirection.TOP_TO_BOTTOM)
+                .build(),
+        )
+        .setMinWidthDp(0)
+        .setMinHeightDp(0)
+        .setMinSmallestWidthDp(0)
+        .setMaxAspectRatioInPortrait(EmbeddingAspectRatio.ALWAYS_ALLOW)
+        .setMaxAspectRatioInLandscape(EmbeddingAspectRatio.ALWAYS_ALLOW)
+        .setFinishPrimaryWithSecondary(SplitRule.FinishBehavior.NEVER)
+        .setFinishSecondaryWithPrimary(SplitRule.FinishBehavior.ALWAYS)
+        .setClearTop(false)
+        .setTag("player_over_library")
+        .build()
 
     /**
      * Casting to a TV (the player's cast button): the episode carries on there from where it was,
@@ -461,6 +623,11 @@ class PlayerActivity : BaseActivity() {
             super.onPause()
             return
         }
+        // Sharing the window with the library - or about to - the show plays on while it's browsed.
+        if (!isFinishing && (openingLibraryBelow || isBesideLibrary())) {
+            super.onPause()
+            return
+        }
 
         player.isExiting = true
         if (isFinishing) {
@@ -474,6 +641,12 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onStop() {
+        // The library meant to come in below covered the player instead: the show waits for it.
+        if (openingLibraryBelow && !isInPictureInPictureMode) {
+            openingLibraryBelow = false
+            player.isExiting = true
+            viewModel.pause()
+        }
         window.attributes.screenBrightness.let {
             if (playerPreferences.rememberPlayerBrightness().get() && it != -1f) {
                 playerPreferences.playerBrightnessValue().set(it)
@@ -930,6 +1103,8 @@ class PlayerActivity : BaseActivity() {
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        // In picture-in-picture, the video fills the little window, split or not.
+        inPip.value = isInPictureInPictureMode
         if (!isInPictureInPictureMode) {
             pipReceiver?.let {
                 unregisterReceiver(pipReceiver)
@@ -1054,7 +1229,8 @@ class PlayerActivity : BaseActivity() {
         GamepadKeys.playerActionFor(
             keyCode = keyCode,
             navigating = navigating,
-            controlsShown = viewModel.controlsShown.value,
+            // In tabletop mode the controls never go: B is always back, as on screen.
+            controlsShown = viewModel.controlsShown.value || tabletop.value != null,
             overlayOpen = overlayOpen,
         )?.let { action ->
             if (event?.repeatCount == 0) {

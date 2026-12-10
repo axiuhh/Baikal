@@ -59,7 +59,8 @@ jobs:
             --tests 'eu.kanade.tachiyomi.ui.continuing.ContinueTest' \
             --tests 'eu.kanade.tachiyomi.ui.player.cast.CastingScreenTest' \
             --tests 'eu.kanade.tachiyomi.ui.completed.CompletedTest' \
-            --tests 'eu.kanade.tachiyomi.ui.webview.WebViewScreenTest'
+            --tests 'eu.kanade.tachiyomi.ui.webview.WebViewScreenTest' \
+            --tests 'eu.kanade.tachiyomi.ui.player.TabletopTest'
 
       - name: Upload APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

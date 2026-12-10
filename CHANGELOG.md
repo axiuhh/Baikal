@@ -2,6 +2,26 @@
 
 All notable changes to Baikal are documented here.
 
+## [1.1.0]
+
+### Tabletop mode
+- On a foldable propped half open like a laptop, the video plays on the top half and the controls
+  sit on the bottom half. The new tabletop button in the player turns it on any time, on any phone.
+- The controls are frosted glass lit in the series' colors, or plain black. Choose the default in
+  Settings → Player → Display, and switch it while you watch with the light switch.
+- Back on the bottom half opens your library below the video, so you can browse while the show keeps
+  playing. A little remote button takes you back to the controls. Where the phone can't share its
+  screen that way, the show carries on in picture-in-picture instead.
+- Works with a controller: the d-pad moves between the buttons, and B is back.
+
+### Continue
+- Series with an episode or chapter that came out since you last watched or read them are marked
+  "New episode" or "New chapter".
+- A new sort puts them first.
+
+### Fixed
+- Picking the episode that's already playing, from the library or elsewhere, no longer reloads it.
+
 ## [1.0.1]
 
 ### Fixed

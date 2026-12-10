@@ -14,6 +14,18 @@ class PlayerPreferences(
     )
     fun progressPreference() = preferenceStore.getFloat("pref_progress_preference", 0.85F)
 
+    /**
+     * On a foldable propped half open like a laptop, the video on the top half and the controls on
+     * the bottom half.
+     */
+    fun tabletopMode() = preferenceStore.getBoolean("pref_player_tabletop_mode", true)
+
+    /**
+     * Tabletop mode's controls start out on frosted glass lit in the series' colors; off, on plain black.
+     * The light switch in the player changes it while it's open, not this.
+     */
+    fun tabletopFrosted() = preferenceStore.getBoolean("pref_player_tabletop_frosted", true)
+
     /** While casting, the remote on the phone held in portrait - rather than turning with it. */
     fun castPortraitLock() = preferenceStore.getBoolean("pref_cast_portrait_lock", false)
 

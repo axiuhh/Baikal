@@ -75,6 +75,9 @@ class UiPreferences(
     /** Series never to show on Continue: each "kind:id". */
     fun continueExcluded() = preferenceStore.getStringSet("pref_continue_excluded", emptySet())
 
+    /** Continue's order: those with a new chapter or episode first, or just the most recent first. */
+    fun continueNewFirst() = preferenceStore.getBoolean("pref_continue_new_first", false)
+
     /** Series never to show on Completed: each "kind:id". */
     fun completedExcluded() = preferenceStore.getStringSet("pref_completed_excluded", emptySet())
 

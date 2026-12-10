@@ -10,9 +10,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -72,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -590,7 +593,7 @@ private fun RemoteKey(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** A round glass button, ringed in white while a controller's on it. */
 @Composable
-private fun GlassIconButton(
+internal fun GlassIconButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
@@ -600,6 +603,7 @@ private fun GlassIconButton(
     strength: Float = 1f,
     enabled: Boolean = true,
     describe: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
 ) {
     GlassButton(
         onClick = onClick,
@@ -608,6 +612,7 @@ private fun GlassIconButton(
         plain = plain,
         strength = strength,
         enabled = enabled,
+        onLongClick = onLongClick,
         modifier = modifier,
     ) {
         Icon(
@@ -619,6 +624,7 @@ private fun GlassIconButton(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GlassButton(
     onClick: () -> Unit,
@@ -628,6 +634,7 @@ private fun GlassButton(
     plain: Boolean = false,
     strength: Float = 1f,
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -643,11 +650,12 @@ private fun GlassButton(
                 color = if (focused) Color.White else Color.Transparent,
                 shape = CircleShape,
             )
-            .clickable(
+            .combinedClickable(
                 interactionSource = interaction,
                 indication = androidx.compose.material3.ripple(color = Color.White),
                 enabled = enabled,
                 role = Role.Button,
+                onLongClick = onLongClick,
                 onClick = onClick,
             )
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
@@ -658,12 +666,17 @@ private fun GlassButton(
 
 /** A glass pill with words on it: stop casting, try again. */
 @Composable
-private fun GlassPill(text: String, onClick: () -> Unit, tint: Color = Color.White) {
+internal fun GlassPill(
+    text: String,
+    onClick: () -> Unit,
+    tint: Color = Color.White,
+    modifier: Modifier = Modifier,
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier = modifier
             .height(40.dp)
             .glass(RoundedCornerShape(20.dp), tint = tint)
             .border(
@@ -687,7 +700,7 @@ private fun GlassPill(text: String, onClick: () -> Unit, tint: Color = Color.Whi
  * Frosted glass: a pale sheen down it - brighter at the top, where the light catches it - and a rim
  * of light round its edge. [tint] colors it; [strength] makes it more or less there.
  */
-private fun Modifier.glass(shape: Shape, tint: Color = Color.White, strength: Float = 1f): Modifier = this
+internal fun Modifier.glass(shape: Shape, tint: Color = Color.White, strength: Float = 1f): Modifier = this
     .clip(shape)
     .background(
         Brush.verticalGradient(
@@ -715,7 +728,7 @@ private fun Modifier.glass(shape: Shape, tint: Color = Color.White, strength: Fl
  * new colors.
  */
 @Composable
-private fun CastAmbience(cover: Any?, playing: Boolean, loading: Boolean, positionMs: Long) {
+internal fun CastAmbience(cover: Any?, playing: Boolean, loading: Boolean, positionMs: Long) {
     val context = LocalContext.current
     val colors by produceState(initialValue = DefaultAmbience, cover) {
         if (cover == null) return@produceState
@@ -765,7 +778,9 @@ private fun CastAmbience(cover: Any?, playing: Boolean, loading: Boolean, positi
     )
     val glow = (intensity * if (loading) breath else 1f) + flash.value
 
-    Box(Modifier.fillMaxSize()) {
+    // Kept within its own bounds: the glows reach well past them, and nothing beyond - the video, over
+    // tabletop mode's controls - is to be lit.
+    Box(Modifier.fillMaxSize().clipToBounds()) {
         // The cover itself, blurred to color and light - where blurring's to be had (Android 12+).
         if (cover != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             AsyncImage(

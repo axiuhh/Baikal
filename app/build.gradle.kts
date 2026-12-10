@@ -20,8 +20,8 @@ android {
         // Baikal: its own id, so it installs alongside the app it was forked from.
         applicationId = "app.baikal"
 
-        versionCode = 158
-        versionName = "1.0.1"
+        versionCode = 159
+        versionName = "1.1.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -113,6 +113,7 @@ android {
                 it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.player.cast.CastingScreenTest")
                 it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.completed.CompletedTest")
                 it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.webview.WebViewScreenTest")
+                it.filter.excludeTestsMatching("eu.kanade.tachiyomi.ui.player.TabletopTest")
             }
         }
     }
