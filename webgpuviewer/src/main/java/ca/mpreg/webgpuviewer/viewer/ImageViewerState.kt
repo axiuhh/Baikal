@@ -535,10 +535,20 @@ open class ImageViewerState(var isVertical: Boolean = false, var isReversed: Boo
         }
     }
 
+    /**
+     * Run on [dispatcher] after the viewer's size changes (a window resized, a device unfolded),
+     * so pages placed for the old size can fit the new one: a page's [ImagePage.scale] is set
+     * once, when it is placed, and would otherwise keep the old size's fit.
+     */
+    @Volatile
+    var onResized: (() -> Unit)? = null
+
     @Synchronized
     fun resize(width: Int, height: Int) {
+        val changed = width != this.width || height != this.height
         renderer.resize(width, height)
         invalidate()
+        if (changed) post { onResized?.invoke() }
     }
 
     var firstPos = Offset.Zero

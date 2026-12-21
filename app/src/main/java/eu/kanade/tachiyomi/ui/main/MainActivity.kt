@@ -183,12 +183,36 @@ class MainActivity : BaseActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) NerpaWatch.poke()
+        if (handleKeyboardShortcut(event)) return true
         if (GamepadKeys.dispatchShortcut(event)) return true
         if (GamepadKeys.confirmsExit(event, backHandled = onBackPressedDispatcher.hasEnabledCallbacks())) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) exitConfirmShown = true
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * A keyboard's shortcuts: Ctrl + 1 to 6 open the bottom bar's tabs in order, and Esc goes back,
+     * as long as there is somewhere to go back to (so a stray Esc never closes the app).
+     */
+    private fun handleKeyboardShortcut(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()) {
+            val canGoBack = navigator?.canPop == true || onBackPressedDispatcher.hasEnabledCallbacks()
+            if (!canGoBack) return false
+            if (event.action == KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed()
+            return true
+        }
+        if (!event.isCtrlPressed || event.isAltPressed) return false
+        // In the bar's own order, which depends on the navigation style setting.
+        val index = event.keyCode - KeyEvent.KEYCODE_1
+        if (index !in 0..5) return false
+        val tab = HomeScreen.Tab.Position(index)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            navigator?.popUntilRoot()
+            lifecycleScope.launch { HomeScreen.openTab(tab) }
+        }
+        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
