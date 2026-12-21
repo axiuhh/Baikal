@@ -1191,6 +1191,8 @@ open class WebGpuViewer(
             val isDual = isDualPageMode(width, height)
             if (wasDual != isDual) onDualPageModeChanged(isDual)
         }
+        // Any resize also leaves the pages placed for the old size; fit them to the new one.
+        pager.state.onResized = { refitAfterResize() }
 
         config.imagePropertyChangedListener = {
             // A theme change comes through here.
@@ -1752,8 +1754,26 @@ open class WebGpuViewer(
         }
     }
 
+    /**
+     * After the reader's size changes, fit the pages on and beside the screen to the new size,
+     * as a fresh install would place them. Without this, a resized window (or an unfolded
+     * device) kept each page at the old size's fit: a small page in a large window.
+     */
+    private fun refitAfterResize() {
+        synchronized(lock) {
+            for (index in -1..1) {
+                val page = pager.state.getPage(index) as? ImagePage.ImageSingle ?: continue
+                if (page.destroyed) continue
+                // A spread is placed by fit alone, as [applyFitModeAnchor] places it on install.
+                val wideZoom = page !is ImagePage.ImageSpread && !isDualPageMode()
+                rehome(page, wideZoom = wideZoom, animate = index == 0)
+            }
+            pager.state.invalidate()
+        }
+    }
+
     /** Animates [page] to where a fresh install would place it, e.g. once its trim is known. */
-    private fun rehome(page: ImagePage.ImageSingle) {
+    private fun rehome(page: ImagePage.ImageSingle, wideZoom: Boolean = true, animate: Boolean = true) {
         val fromX = page.x
         val fromY = page.y
         val fromScale = page.scale
@@ -1766,7 +1786,8 @@ open class WebGpuViewer(
         page.x = page.homeX
         page.y = page.homeY
         page.scale = page.homeScale
-        if (!applyWideZoomIfNeeded(page)) applyFitModeAnchor(page)
+        if (!wideZoom || !applyWideZoomIfNeeded(page)) applyFitModeAnchor(page)
+        if (!animate) return
         val toX = page.x
         val toY = page.y
         val toScale = page.scale
