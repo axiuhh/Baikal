@@ -11,6 +11,7 @@ import android.view.View
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
@@ -72,6 +73,7 @@ import java.util.TreeSet
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val STREAM_CHUNK = 1 shl 18
@@ -2226,31 +2228,135 @@ open class WebGpuViewer(
             KeyEvent.KEYCODE_PAGE_DOWN -> if (isUp) moveDown()
             KeyEvent.KEYCODE_PAGE_UP -> if (isUp) moveUp()
             KeyEvent.KEYCODE_MENU -> if (isUp) activity.toggleMenu()
+
+            // A keyboard's own keys (a PC through Selkie or an emulator, DeX, a tablet's keyboard).
+            KeyEvent.KEYCODE_SPACE -> if (isUp) if (event.isShiftPressed) moveUp() else moveDown()
+            KeyEvent.KEYCODE_MOVE_HOME -> if (isUp) activity.moveToFirstPage()
+            KeyEvent.KEYCODE_MOVE_END -> if (isUp) activity.moveToLastPage()
+            KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_TAB -> if (isUp) activity.toggleMenu()
+            // The menu holds the page slider.
+            KeyEvent.KEYCODE_G -> if (isUp) activity.showMenu()
+            KeyEvent.KEYCODE_D -> if (isUp && !ctrlPressed) toggleDualPage()
+            KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> {
+                if (!ctrlPressed && event.keyCode == KeyEvent.KEYCODE_EQUALS) return false
+                if (!isUp) zoomBy(KEY_ZOOM_STEP)
+            }
+            KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> {
+                if (!ctrlPressed && event.keyCode == KeyEvent.KEYCODE_MINUS) return false
+                if (!isUp) zoomBy(1f / KEY_ZOOM_STEP)
+            }
+            KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0 -> {
+                if (!ctrlPressed) return false
+                if (isUp) pager.state.getPage(0)?.home()
+            }
             else -> return false
         }
         return true
     }
 
+    /** Turns the two-page spread on or off (Settings keeps the choice). */
+    private fun toggleDualPage() {
+        if (isContinuous) return
+        val view = if (isDualPageMode()) ReaderPreferences.DualPageView.NEVER else ReaderPreferences.DualPageView.ALWAYS
+        readerPreferences.dualPageView().set(view)
+    }
+
+    /**
+     * Zooms the page on screen by [factor] around [origin] (fractions of the reader's width and
+     * height), within the range pinching allows. Repeated steps build on a zoom still in motion.
+     */
+    private fun zoomBy(factor: Float, origin: Offset = Offset(0.5f, 0.5f)) {
+        if (isContinuous) return
+        val page = pager.state.getPage(0) ?: return
+        val from = page.animationTargetScale ?: page.scale
+        val target = (from * factor).fastCoerceIn(page.homeScale, page.maxScale)
+        if (target.closeTo(page.homeScale)) {
+            page.home()
+        } else {
+            page.animateTo(origin, targetScale = target)
+        }
+    }
+
+    /** Pans a zoomed page sideways by [steps] tenths of the reader's width (positive: right). */
+    private fun panBy(steps: Float) {
+        if (isContinuous) return
+        val page = pager.state.getPage(0) ?: return
+        if (page.scale <= page.homeScale * 1.01f) return
+        val scale = page.animationTargetScale ?: page.scale
+        val fromX = page.animationTargetX ?: page.x
+        val x = (fromX - steps * PAN_STEP / scale).fastCoerceIn(page.minX(scale), page.maxX(scale))
+        page.animateTo(targetX = x, targetY = page.animationTargetY ?: page.y, targetScale = scale)
+    }
+
+    // The mouse wheel turns one page per notch; a touchpad's small steps add up to one first.
+    private var wheelTurn = 0f
+    private var wheelTurnAt = 0L
+
     /**
      * Called from the containing activity when a generic motion [event] is received. It should
      * return true if the event was handled, false otherwise.
+     *
+     * The mouse wheel turns pages, one per notch. Ctrl + wheel zooms in and out on the point under
+     * the pointer (a touchpad's pinch arrives as Ctrl + wheel too), and Shift + wheel, or the
+     * wheel tilted or a touchpad swiped sideways, pans a zoomed page left and right.
      */
     override fun handleGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.source and InputDevice.SOURCE_CLASS_POINTER != 0) {
-            when (event.action) {
-                MotionEvent.ACTION_SCROLL -> {
-                    if (event.getAxisValue(MotionEvent.AXIS_VSCROLL) < 0.0f) {
-                        moveDown()
-                    } else {
-                        moveUp()
-                    }
-                    return true
+        if (event.source and InputDevice.SOURCE_CLASS_POINTER == 0 || event.action != MotionEvent.ACTION_SCROLL) {
+            return false
+        }
+        val vertical = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+        val horizontal = event.getAxisValue(MotionEvent.AXIS_HSCROLL)
+        val ctrl = event.metaState and KeyEvent.META_CTRL_ON != 0
+        val shift = event.metaState and KeyEvent.META_SHIFT_ON != 0
+        when {
+            ctrl -> {
+                if (vertical != 0f) zoomBy(WHEEL_ZOOM_STEP.pow(vertical), pointerOrigin(event))
+            }
+            shift -> if (vertical != 0f) panBy(-vertical)
+            horizontal != 0f && vertical == 0f -> panBy(horizontal)
+            vertical != 0f -> {
+                if (event.eventTime - wheelTurnAt > WHEEL_RESET_MS) wheelTurn = 0f
+                wheelTurnAt = event.eventTime
+                wheelTurn += vertical
+                // Wheel away from you (positive) goes back a page, towards you goes forward.
+                while (wheelTurn >= 1f) {
+                    moveUp()
+                    wheelTurn -= 1f
+                }
+                while (wheelTurn <= -1f) {
+                    moveDown()
+                    wheelTurn += 1f
                 }
             }
         }
-        return false
+        return true
+    }
+
+    /** Where [event] points, as fractions of the reader's width and height. */
+    private fun pointerOrigin(event: MotionEvent): Offset {
+        val width = pager.state.width.toFloat()
+        val height = pager.state.height.toFloat()
+        if (width <= 0f || height <= 0f) return Offset(0.5f, 0.5f)
+        val location = IntArray(2)
+        pager.getLocationInWindow(location)
+        return Offset(
+            ((event.x - location[0]) / width).fastCoerceIn(0f, 1f),
+            ((event.y - location[1]) / height).fastCoerceIn(0f, 1f),
+        )
     }
 }
+
+/** How much one notch of Ctrl + mouse wheel zooms. */
+private const val WHEEL_ZOOM_STEP = 1.2f
+
+/** How much Ctrl + = or Ctrl + - zooms. */
+private const val KEY_ZOOM_STEP = 1.25f
+
+/** How far one notch of sideways scrolling pans a zoomed page, in the reader's widths. */
+private const val PAN_STEP = 0.1f
+
+/** After this long without scrolling, a touchpad's leftover fraction of a page is dropped. */
+private const val WHEEL_RESET_MS = 400L
 
 /** Pages decoding at once. */
 private const val DECODE_WORKERS = 2

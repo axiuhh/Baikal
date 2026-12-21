@@ -367,6 +367,17 @@ class ReaderActivity : BaseActivity() {
      * Dispatches a key event. If the viewer doesn't handle it, call the default implementation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Esc closes the menu, or leaves the reader, as Back does.
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                if (viewModel.state.value.menuVisible) {
+                    setMenuVisibility(false)
+                } else {
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+            return true
+        }
         // A controller's buttons as the reader's own keys: pages, chapters, the menu.
         val key = GamepadKeys.forReader(event)
         val handled = viewModel.state.value.viewer?.handleKeyEvent(key) ?: false
@@ -725,6 +736,17 @@ class ReaderActivity : BaseActivity() {
         val currentChapter = viewModel.state.value.currentChapter ?: return
         val page = currentChapter.pages?.getOrNull(index) ?: return
         viewer.moveToPage(page)
+    }
+
+    /** Moves to the chapter's first page (the Home key). */
+    fun moveToFirstPage() {
+        moveToPageIndex(0)
+    }
+
+    /** Moves to the chapter's last page (the End key). */
+    fun moveToLastPage() {
+        val pages = viewModel.state.value.currentChapter?.pages ?: return
+        if (pages.isNotEmpty()) moveToPageIndex(pages.lastIndex)
     }
 
     /**

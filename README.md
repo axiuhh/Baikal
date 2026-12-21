@@ -20,6 +20,7 @@ Baikal is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi) that brings
 
 - **Foldable-first reader (also great on standard phones).** A GPU-drawn reader with automatic two-page spreads when unfolded, a 3D page curl that follows your finger, speech-bubble zoom, and the option to show your current series' cover on the outer screen, with adjustable brightness.
 - **Full controller support.** Get around the whole app and control playback and reading with a gamepad or a gaming handheld's buttons, all rebindable.
+- **Mouse and keyboard.** On a PC (through an emulator such as [Selkie](https://github.com/axiuhh/Selkie)), DeX or a tablet's keyboard: the mouse wheel turns pages, Ctrl + wheel zooms in on the art, and keyboard shortcuts cover the reader and the app.
 - **Chromecast.** Cast anime to your TV and use your device as the remote, with subtitles and their style, audio tracks, quality and episodes. You can lock your device or keep browsing the app while the TV plays.
 - **Smart "Migrate All".** When a source stops working, move every entry from it to another source at once. Baikal cross-references AniList to match English, romanized and Japanese titles. Entries with seasons are listed for you to move by hand.
 - **Deep customization.** Baikal has an Ice theme with frosted-glass effects out of the box, but it also lets you make your own custom themes, it features library covers that tilt in 3D under your finger, and a few sleek animations to choose from when selecting a series from your library.

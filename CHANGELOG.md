@@ -2,6 +2,24 @@
 
 All notable changes to Baikal are documented here.
 
+## [1.2.0]
+
+### Mouse and keyboard
+For a mouse and keyboard on a PC (through Selkie or an emulator), DeX, or a tablet's keyboard.
+- **Mouse wheel**: turns the page, one page per notch, so you can read one handed or spin quickly to
+  a page. A touchpad's two-finger scroll does the same.
+- **Ctrl + mouse wheel**: zooms in and out on the spot under the pointer (a touchpad's pinch works
+  too). Drag to move around a zoomed page, and **Shift + wheel** moves it sideways.
+- **Reader keys**: ← → and Space / Shift + Space turn pages, Page Up / Page Down too, Home and End
+  jump to the first and last page, N and P (or Ctrl + ← →) change chapter, Ctrl + = and Ctrl + -
+  zoom, Ctrl + 0 fits the page again, M or Tab shows the menu, G opens the page slider, D turns
+  the two-page spread on or off, and Esc closes the menu or leaves the reader.
+- **Everywhere**: Ctrl + 1 to 6 open the tabs of the bottom bar, and Esc goes back.
+
+### Fixed
+- Resizing the reader (a window on a PC, split screen, or unfolding a foldable) left the page at the
+  size it had before: a small page in a large reader. Pages now fit the new size.
+
 ## [1.1.0]
 
 ### Tabletop mode

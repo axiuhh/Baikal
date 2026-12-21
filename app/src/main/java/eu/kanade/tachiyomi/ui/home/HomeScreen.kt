@@ -223,6 +223,8 @@ object HomeScreen : Screen() {
                                 BrowseTab
                             }
                             is Tab.More -> MoreTab
+                            is Tab.Position ->
+                                uiPreferences.navStyle().get().tabs.getOrNull(it.index) ?: tabNavigator.current
                         }
 
                         if (it is Tab.AnimeLib && it.animeIdToOpen != null) {
@@ -378,5 +380,8 @@ object HomeScreen : Screen() {
         data object History : Tab
         data class Browse(val toExtensions: Boolean = false, val anime: Boolean = false) : Tab
         data class More(val toDownloads: Boolean) : Tab
+
+        /** The tab at [index] in the bottom bar, whichever that is (a keyboard's Ctrl + 1 to 6). */
+        data class Position(val index: Int) : Tab
     }
 }
