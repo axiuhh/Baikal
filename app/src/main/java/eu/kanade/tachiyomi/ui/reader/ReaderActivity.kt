@@ -393,6 +393,12 @@ class ReaderActivity : BaseActivity() {
         return handled || super.dispatchGenericMotionEvent(event)
     }
 
+    /** Lets the viewer take a mouse's drag (Alt + drag pans the page) before the views see it. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val handled = viewModel.state.value.viewer?.handleMouseDrag(event) ?: false
+        return handled || super.dispatchTouchEvent(event)
+    }
+
     /**
      * Initializes the reader menu. It sets up click listeners and the initial visibility.
      */

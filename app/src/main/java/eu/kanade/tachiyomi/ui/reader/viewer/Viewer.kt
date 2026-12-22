@@ -42,4 +42,11 @@ interface Viewer {
      * return true if the event was handled, false otherwise.
      */
     fun handleGenericMotionEvent(event: MotionEvent): Boolean
+
+    /**
+     * Called from the containing activity with every touch [event] (a mouse's button presses
+     * arrive as touches too), before the views see it. It should return true if it took the
+     * event, which then goes no further.
+     */
+    fun handleMouseDrag(event: MotionEvent): Boolean = false
 }
