@@ -2288,6 +2288,67 @@ open class WebGpuViewer(
         page.animateTo(targetX = x, targetY = page.animationTargetY ?: page.y, targetScale = scale)
     }
 
+    /**
+     * Moves the page by [dx], [dy] pixels of the reader, as a finger dragging it would, but never
+     * past its edges and never to another page.
+     */
+    private fun panByPixels(dx: Float, dy: Float) {
+        if (isContinuous) return
+        val page = pager.state.getPage(0) ?: return
+        val width = pager.state.width.toFloat()
+        val height = pager.state.height.toFloat()
+        if (width <= 0f || height <= 0f) return
+        val scale = page.scale
+        page.setPos(
+            x = (page.x + dx / width / scale).fastCoerceIn(page.minX(scale), page.maxX(scale)),
+            y = (page.y + dy / height / scale).fastCoerceIn(page.minY(scale), page.maxY(scale)),
+        )
+    }
+
+    /** Scrolls the page up and down by [steps] tenths of the reader's height (positive: up). */
+    private fun scrollPageBy(steps: Float) {
+        if (isContinuous) return
+        val page = pager.state.getPage(0) ?: return
+        val scale = page.animationTargetScale ?: page.scale
+        val fromY = page.animationTargetY ?: page.y
+        val y = (fromY + steps * SCROLL_STEP / scale).fastCoerceIn(page.minY(scale), page.maxY(scale))
+        page.animateTo(targetX = page.animationTargetX ?: page.x, targetY = y, targetScale = scale)
+    }
+
+    // Alt + drag with a mouse: where the pointer was, while it is dragging.
+    private var mouseDragging = false
+    private var mouseDragX = 0f
+    private var mouseDragY = 0f
+
+    /** Alt + drag with a mouse pans the page, without turning it or tapping anything. */
+    override fun handleMouseDrag(event: MotionEvent): Boolean {
+        if (!event.isFromSource(InputDevice.SOURCE_MOUSE) || isContinuous) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (event.metaState and KeyEvent.META_ALT_ON == 0) return false
+                mouseDragging = true
+                mouseDragX = event.x
+                mouseDragY = event.y
+                // Stop any animation, so the page follows the pointer from where it is.
+                pager.state.getPage(0)?.let { it.animateTo(targetX = it.x, targetY = it.y, targetScale = it.scale) }
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!mouseDragging) return false
+                panByPixels(event.x - mouseDragX, event.y - mouseDragY)
+                mouseDragX = event.x
+                mouseDragY = event.y
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!mouseDragging) return false
+                mouseDragging = false
+                return true
+            }
+        }
+        return mouseDragging
+    }
+
     // The mouse wheel turns one page per notch; a touchpad's small steps add up to one first.
     private var wheelTurn = 0f
     private var wheelTurnAt = 0L
@@ -2297,8 +2358,9 @@ open class WebGpuViewer(
      * return true if the event was handled, false otherwise.
      *
      * The mouse wheel turns pages, one per notch. Ctrl + wheel zooms in and out on the point under
-     * the pointer (a touchpad's pinch arrives as Ctrl + wheel too), and Shift + wheel, or the
-     * wheel tilted or a touchpad swiped sideways, pans a zoomed page left and right.
+     * the pointer (a touchpad's pinch arrives as Ctrl + wheel too), Alt + wheel scrolls the page
+     * up and down, and Shift + wheel, or the wheel tilted or a touchpad swiped sideways, pans a
+     * zoomed page left and right.
      */
     override fun handleGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.source and InputDevice.SOURCE_CLASS_POINTER == 0 || event.action != MotionEvent.ACTION_SCROLL) {
@@ -2308,11 +2370,13 @@ open class WebGpuViewer(
         val horizontal = event.getAxisValue(MotionEvent.AXIS_HSCROLL)
         val ctrl = event.metaState and KeyEvent.META_CTRL_ON != 0
         val shift = event.metaState and KeyEvent.META_SHIFT_ON != 0
+        val alt = event.metaState and KeyEvent.META_ALT_ON != 0
         when {
             ctrl -> {
                 if (vertical != 0f) zoomBy(WHEEL_ZOOM_STEP.pow(vertical), pointerOrigin(event))
             }
             shift -> if (vertical != 0f) panBy(-vertical)
+            alt -> if (vertical != 0f) scrollPageBy(vertical)
             horizontal != 0f && vertical == 0f -> panBy(horizontal)
             vertical != 0f -> {
                 if (event.eventTime - wheelTurnAt > WHEEL_RESET_MS) wheelTurn = 0f
@@ -2354,6 +2418,9 @@ private const val KEY_ZOOM_STEP = 1.25f
 
 /** How far one notch of sideways scrolling pans a zoomed page, in the reader's widths. */
 private const val PAN_STEP = 0.1f
+
+/** How far one notch of Alt + wheel scrolls the page, in the reader's heights. */
+private const val SCROLL_STEP = 0.15f
 
 /** After this long without scrolling, a touchpad's leftover fraction of a page is dropped. */
 private const val WHEEL_RESET_MS = 400L

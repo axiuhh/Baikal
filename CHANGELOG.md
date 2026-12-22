@@ -2,6 +2,12 @@
 
 All notable changes to Baikal are documented here.
 
+## [1.2.1]
+
+### Mouse
+- **Alt + mouse wheel**: scrolls the page you're on up and down, without turning it.
+- **Alt + drag**: moves the page around with the mouse, without turning it or tapping anything.
+
 ## [1.2.0]
 
 ### Mouse and keyboard
