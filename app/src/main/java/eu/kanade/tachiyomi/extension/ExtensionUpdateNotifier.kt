@@ -40,6 +40,10 @@ class ExtensionUpdateNotifier(
                 setContentIntent(NotificationReceiver.openAnimeExtensionsPendingActivity(context))
             }
             setAutoCancel(true)
+            // A quiet reminder: the check runs each time the app starts, which on a PC (Selkie,
+            // an emulator) can be often, and a sound each time is a nuisance.
+            setSilent(true)
+            setOnlyAlertOnce(true)
         }
     }
 

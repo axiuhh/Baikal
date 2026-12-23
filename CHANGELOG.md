@@ -2,6 +2,14 @@
 
 All notable changes to Baikal are documented here.
 
+## [1.2.2]
+
+### Fixed
+- The "extension updates available" notification no longer makes a sound, and isn't posted again
+  each time the app restarts.
+- Resizing the app's window (on a PC, in split screen, or unfolding a foldable) no longer restarts
+  the main screen: it simply lays itself out again, faster, and keeps your place.
+
 ## [1.2.1]
 
 ### Mouse
