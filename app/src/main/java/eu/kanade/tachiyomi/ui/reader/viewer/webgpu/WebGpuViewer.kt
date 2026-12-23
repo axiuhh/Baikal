@@ -1195,8 +1195,10 @@ open class WebGpuViewer(
         }
         // Any resize also leaves the pages placed for the old size; fit them to the new one.
         pager.state.onResized = { refitAfterResize() }
+        pager.state.fillGapRatio = if (config.fillPageGaps) FILL_GAP_RATIO else 0f
 
         config.imagePropertyChangedListener = {
+            pager.state.fillGapRatio = if (config.fillPageGaps) FILL_GAP_RATIO else 0f
             // A theme change comes through here.
             cachedBackgroundColor = null
             cachedOnBackgroundColor = null
@@ -2409,6 +2411,12 @@ open class WebGpuViewer(
         )
     }
 }
+
+/**
+ * The most a page is enlarged past fitting the screen to fill thin bars beside it (6%: at most
+ * 3% trimmed from each side, usually margin).
+ */
+private const val FILL_GAP_RATIO = 0.06f
 
 /** How much one notch of Ctrl + mouse wheel zooms. */
 private const val WHEEL_ZOOM_STEP = 1.2f

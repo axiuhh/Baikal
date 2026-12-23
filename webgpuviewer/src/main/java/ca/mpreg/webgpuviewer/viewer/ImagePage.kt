@@ -1548,16 +1548,35 @@ open class ImagePage {
                 return halfWidthScale(parentWidth / 2f, parentHeight)
             }
 
-            // Single SINGLE page: fit trim to full screen
+            // Single SINGLE page: fit trim to full screen, or fill it when only small bars
+            // would be left (see ImageViewerState.fillGapRatio).
             val w = trimWidth.toFloat().takeIf { it > 0f } ?: return 0.01f
             val h = trimHeight.toFloat().takeIf { it > 0f } ?: return 0.01f
-            return minOf(parentWidth / w, parentHeight / h).coerceAtLeast(0.01f)
+            val fit = minOf(parentWidth / w, parentHeight / h)
+            return (if (fillsGap) maxOf(parentWidth / w, parentHeight / h) else fit).coerceAtLeast(0.01f)
+        }
+
+    /**
+     * Whether this page's home fills the viewer, enlarged a little past fitting it, to leave no
+     * bars (see ImageViewerState.fillGapRatio).
+     */
+    private val fillsGap: Boolean
+        get() {
+            val ratio = parent?.fillGapRatio ?: 0f
+            if (ratio <= 0f || isHalfWidth || parentWidth <= 0f || parentHeight <= 0f) return false
+            val w = trimWidth.toFloat().takeIf { it > 0f } ?: return false
+            val h = trimHeight.toFloat().takeIf { it > 0f } ?: return false
+            val fit = minOf(parentWidth / w, parentHeight / h)
+            val fill = maxOf(parentWidth / w, parentHeight / h)
+            return fill > fit && fill <= fit * (1f + ratio)
         }
 
     var homeX: Float = 0f
         get() {
             if (field != 0f) return field
             val scale = homeScale
+            // A page enlarged to fill a small gap is trimmed evenly on both sides.
+            if (fillsGap) return (minX(scale) + maxX(scale)) / 2f
             return maxX(scale).fastCoerceIn(minX(scale), maxX(scale))
         }
 
@@ -1565,6 +1584,7 @@ open class ImagePage {
         get() {
             if (field != 0f) return field
             val scale = homeScale
+            if (fillsGap) return (minY(scale) + maxY(scale)) / 2f
             return maxY(scale).fastCoerceIn(minY(scale), maxY(scale))
         }
 

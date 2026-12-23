@@ -2,6 +2,13 @@
 
 All notable changes to Baikal are documented here.
 
+## [1.2.3]
+
+### Reader
+- **Fill thin gaps around pages** (on by default; Settings → Reader): when a page almost fits the
+  screen, it's enlarged slightly to fill it instead of leaving thin bars beside it, trimming at
+  most 3% from each edge. Big screens and resizable windows no longer need pixel-perfect sizing.
+
 ## [1.2.2]
 
 ### Fixed

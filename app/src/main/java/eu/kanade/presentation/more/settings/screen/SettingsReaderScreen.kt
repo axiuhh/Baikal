@@ -287,6 +287,12 @@ object SettingsReaderScreen : SearchableSettings {
                     enabled = imageScaleType == 1,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.fillPageGaps(),
+                    title = stringResource(AYMR.strings.pref_fill_page_gaps),
+                    subtitle = stringResource(AYMR.strings.pref_fill_page_gaps_summary),
+                    enabled = imageScaleType == 1,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.navigateToPan(),
                     title = stringResource(MR.strings.pref_navigate_pan),
                     enabled = navMode != 5,

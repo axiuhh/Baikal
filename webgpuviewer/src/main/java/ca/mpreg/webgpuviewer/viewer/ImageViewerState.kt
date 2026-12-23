@@ -543,6 +543,15 @@ open class ImageViewerState(var isVertical: Boolean = false, var isReversed: Boo
     @Volatile
     var onResized: (() -> Unit)? = null
 
+    /**
+     * How much a page may be enlarged past fitting the viewer, as a fraction, to fill it when the
+     * page's shape is close to the viewer's: the small bars that fitting would leave beside (or
+     * above and below) the page are filled instead, trimming that much of the page's edges.
+     * 0: pages always fit whole.
+     */
+    @Volatile
+    var fillGapRatio: Float = 0f
+
     @Synchronized
     fun resize(width: Int, height: Int) {
         val changed = width != this.width || height != this.height

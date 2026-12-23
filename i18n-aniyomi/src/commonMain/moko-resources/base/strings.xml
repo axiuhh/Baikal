@@ -854,6 +854,8 @@
     <string name="pref_high_quality_renderer_summary">Draws pages on the GPU, for two-page spreads and page turn animations. Turn off to use the classic reader</string>
     <string name="webgpu_viewer">WebGPU</string>
     <string name="pref_transition_animation">Transition animation</string>
+    <string name="pref_fill_page_gaps">Fill thin gaps around pages</string>
+    <string name="pref_fill_page_gaps_summary">When a page almost fits the screen, enlarge it slightly to fill the screen instead of leaving thin bars, trimming at most a sliver of each edge</string>
     <string name="pref_transition_animation_dual">Transition animation (dual)</string>
     <string name="transition_animation_basic">Basic</string>
     <string name="transition_animation_flip">Interactive page curl</string>
