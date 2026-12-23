@@ -73,6 +73,9 @@ class ReaderPreferences(
 
     fun landscapeZoom() = preferenceStore.getBoolean("landscape_zoom", true)
 
+    /** Pages whose shape is close to the screen's fill it (slightly trimmed) instead of leaving thin bars. */
+    fun fillPageGaps() = preferenceStore.getBoolean("fill_page_gaps", true)
+
     fun cropBordersWebtoon() = preferenceStore.getBoolean("crop_borders_webtoon", false)
 
     fun webtoonSidePadding() = preferenceStore.getInt("webtoon_side_padding", WEBTOON_PADDING_MIN)

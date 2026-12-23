@@ -47,6 +47,9 @@ class WebGpuConfig(
     var landscapeZoom = false
         private set
 
+    var fillPageGaps = true
+        private set
+
     var transitionAnimation = ReaderPreferences.TransitionAnimation.BASIC
         private set
 
@@ -118,6 +121,7 @@ class WebGpuConfig(
         readerPreferences.navigateToPan().register({ navigateToPan = it })
 
         readerPreferences.landscapeZoom().register({ landscapeZoom = it }, { imagePropertyChangedListener?.invoke() })
+        readerPreferences.fillPageGaps().register({ fillPageGaps = it }, { imagePropertyChangedListener?.invoke() })
 
         val navigationModePref =
             if (continuous) readerPreferences.navigationModeWebtoon() else readerPreferences.navigationModePager()

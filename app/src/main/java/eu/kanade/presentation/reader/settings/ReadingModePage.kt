@@ -440,6 +440,11 @@ private fun ColumnScope.WebGpuViewerSettings(screenModel: ReaderSettingsScreenMo
         pref = screenModel.preferences.landscapeZoom(),
     )
 
+    CheckboxItem(
+        label = stringResource(AYMR.strings.pref_fill_page_gaps),
+        pref = screenModel.preferences.fillPageGaps(),
+    )
+
     val transitionAnimation by screenModel.preferences.transitionAnimation().collectAsState()
     SettingsChipRow(AYMR.strings.pref_transition_animation) {
         ReaderPreferences.TransitionAnimation.entries.forEach {
