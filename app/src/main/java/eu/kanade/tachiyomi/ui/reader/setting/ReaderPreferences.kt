@@ -67,7 +67,7 @@ class ReaderPreferences(
         false,
     )
 
-    fun cropBorders() = preferenceStore.getBoolean("crop_borders", false)
+    fun cropBorders() = preferenceStore.getBoolean("crop_borders", true)
 
     fun navigateToPan() = preferenceStore.getBoolean("navigate_pan", true)
 

@@ -1628,8 +1628,9 @@ open class WebGpuViewer(
             }
             val hdrHeadroom = gainmap?.headroomStops ?: dec.hdrHeadroom
 
-            // Only trim when not animated and not in dual page mode
-            val trimColors = if (!animated && config.imageCropBorders && !isDualPageMode()) {
+            // Only trim stills. Two pages side by side trim too: each fits its half by its trimmed
+            // content (see ImageSpread.halfWidthScale), so padded scans fill the screen.
+            val trimColors = if (!animated && config.imageCropBorders) {
                 listOf(
                     floatArrayOf(1f, 1f, 1f),
                     floatArrayOf(0f, 0f, 0f),

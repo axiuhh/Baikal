@@ -1159,13 +1159,24 @@ open class ImagePage {
 
         /**
          * Each side fit to its own half independently, since the two can differ in size - unlike
-         * [ImagePage]'s default, which fits [width]/[height]'s combined span.
+         * [ImagePage]'s default, which fits [width]/[height]'s combined span. A trimmed side fits
+         * by what is left after its trim (its outer edge, top and bottom - never the seam), so
+         * borders a scan pads its pages with go past the screen's edges rather than onto it.
          */
-        override fun halfWidthScale(halfWidth: Float, parentHeight: Float): Float =
-            listOfNotNull(left, right).filter { it.width > 0 && it.height > 0 }
-                .minOfOrNull { side ->
-                    minOf(halfWidth / side.width, parentHeight / side.height)
-                }?.coerceAtLeast(0.01f) ?: 0.01f
+        override fun halfWidthScale(halfWidth: Float, parentHeight: Float): Float {
+            fun visible(side: ImagePage?, isLeft: Boolean): Pair<Float, Float>? {
+                if (side == null || side.width <= 0 || side.height <= 0) return null
+                val image = (side as? ImageSingle)?.image
+                val trim = image?.trim ?: return side.width.toFloat() to side.height.toFloat()
+                val w = if (isLeft) image.width - trim.left else trim.right
+                val h = trim.height()
+                if (w <= 0 || h <= 0) return side.width.toFloat() to side.height.toFloat()
+                return w.toFloat() to h.toFloat()
+            }
+            return listOfNotNull(visible(left, true), visible(right, false))
+                .minOfOrNull { (w, h) -> minOf(halfWidth / w, parentHeight / h) }
+                ?.coerceAtLeast(0.01f) ?: 0.01f
+        }
     }
 
     companion object {

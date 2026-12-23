@@ -2,6 +2,14 @@
 
 All notable changes to Baikal are documented here.
 
+## [1.2.4]
+
+### Reader
+- **Crop borders is on by default**, and now also works with two pages side by side. Scans that
+  pad their pages with black or white borders (common with manga) fill the screen instead of
+  sitting small in the middle of it: each page fits its half of the screen by its content, and
+  the padding goes past the edges. Turn it off in Settings → Reader → Crop borders.
+
 ## [1.2.3]
 
 ### Reader
